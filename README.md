@@ -31,6 +31,39 @@ client = Jumingo::Client.new(
 )
 ```
 
+### Jumingo::Client API Reference
+
+Carrier:
+- `POST /v1/carrier/access-points-search` → `carrier_access_points_search(payload)`
+
+Cart:
+- `POST /v1/cart/total` → `cart_total(payload)`
+
+Connections:
+- `GET /v1/connections` → `list_connections(params: {})`
+- `GET /v1/connections/{uuid}` → `get_connection(uuid)`
+- `POST /v1/connections` → `create_connection(payload)`
+
+Orders:
+- `GET /v1/orders` → `list_orders(params: {})`
+- `GET /v1/orders/{id}` → `get_order(id)`
+- `GET /v1/orders/{id}/documents` → `get_order_documents(id)`
+- `POST /v1/orders` → `create_order(payload)`
+
+Shipments:
+- `GET /v1/shipments` → `list_shipments(params: {})`
+- `GET /v1/shipments/{shipment_id}` → `get_shipment(shipment_id)`
+- `POST /v1/shipments` → `create_shipment(payload)`
+- `PUT /v1/shipments/{shipment_id}` → `update_shipment(shipment_id, payload)`
+- `PATCH /v1/shipments/{shipment_id}` → `patch_shipment(shipment_id, payload)`
+- `DELETE /v1/shipments/{shipment_id}` → `delete_shipment(shipment_id)`
+- `POST /v1/shipments/cheapest` → `cheapest_shipment_rate(payload, params: {})`
+- `POST /v1/shipments/{uuid}/file/upload/{type}` → `upload_shipment_file(uuid, type, file)`
+- `DELETE /v1/shipments/{uuid}/file/upload/{type}` → `delete_shipment_file(uuid, type)`
+
+Shipment Rates:
+- `POST /v1/shipment-rates` → `create_shipment_rate(payload)`
+
 ### Example Calls
 
 ```ruby
