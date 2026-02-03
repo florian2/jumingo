@@ -1,0 +1,4778 @@
+swagger: '2.0'
+info:
+  description: |-
+    ## About
+
+    With the JUMINGO shipping API you can import your shipments into your JUMINGO account from any source.
+    The functionalities of the API include creating and updating shipment drafts, fetching suitable shipment rates for a given shipment and purchasing shipping labels.
+    Furthermore, you can retrieve tracking data and fetch shipping labels and documents for all your purchased shipments. 
+
+    The current main purpose of the API is to connect your account to e-commerce systems and marketplaces.
+
+    ## General
+    The API is organized around REST. Our API has resource-oriented URLs and uses HTTP response codes to indicate API errors. We use built-in HTTP features, like HTTP authentication and HTTP verbs.
+    All API requests must be made over HTTPS. Calls made over plain HTTP will return errors.
+    Request data is passed to the API as JSON objects and JSON is also returned by all API responses, including errors, although our API SDKs convert requests and responses to appropriate language-specific objects.
+
+    Best practice usage of the API and business logic is described in the supplementary [integration guide](https://www.jumingo.com/cms/JUMiNGO_API-integration-guide.pdf "JUMiNGO API Integration Guide").
+
+    ## Base URL
+    The base URL for all calls is: `https://api.jumingo.com/v1`
+
+    ## HTTP status codes
+    HTTP response codes in the `2xx` range indicate success. Codes in the `4xx` range indicate an error on the client side (e.g. a required parameter is missing). Codes in the `5xx` range indicate an error with our servers. Each error should provide an error code and an error message with further information.
+
+    HTTP status code | Description
+    ---------------- | -----------
+    200, 201, 204 - OK | Everything worked.
+    400 - Bad Request | The request was unacceptable, often due to missing a required parameter or a validation error.
+    401 - Unauthorized | No valid API key has been provided or your account is disabled.
+    403 - Forbidden | You are not allowed to talk to this endpoint. This can either be due to a wrong authentication or when you’re trying to reach an endpoint that your account isn’t allowed to access.
+    404 - Not Found | The requested resource doesn’t exist.
+    500, 502, 503, 504 - Server Errors | Something went wrong on our side. Please contact our support if you receive this error.
+
+    ## Authentication
+    All API requests requires authentication. Unauthorized calls will return errors.
+
+    Authenticate by including your API key in the `X-AUTH-TOKEN` HTTP header of each API call, e.g.:
+
+    `X-AUTH-TOKEN: INSERT_YOUR_API_KEY`
+
+    You can find your API key in your JUMINGO user account. You can get access to the JUMiNGO customer API by enabling it in your [user account](https://www.jumingo.com/de-de/users/connections/create/8). After activation, you will get your personal API key.
+
+    ## Date/Time Format
+    All values of type `string <date-time>` are defined in a specific [RFC 3339](https://tools.ietf.org/html/rfc3339#section-5.6) format and must also be formatted accordingly for requests.
+
+    The format is: YYYY-MM-DD hh:mm:ss
+
+    Example: 2018-07-26 15:54:13
+
+    All dates and times are specified in UTC (Coordinated Universal Time).
+  version: 1.0.4
+  title: JUMINGO API Reference
+  contact:
+    name: JUMiNGO GmbH
+    email: connections@jumingo.com
+host: api.jumingo.com
+basePath: /
+schemes:
+  - https
+consumes:
+  - application/json
+produces:
+  - application/json
+securityDefinitions:
+  v1:
+    name: X-AUTH-TOKEN
+    type: apiKey
+    in: header
+    description: 'Value: {X-AUTH-TOKEN}'
+security:
+  - v1: []
+paths:
+  /v1/carrier/access-points-search:
+    post:
+      summary: Get carrier aaccess points by an address with some radius in kilometers
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: accessPointSearch
+          in: body
+          required: true
+          schema:
+            properties:
+              carrierCodes:
+                type: array
+                items:
+                  type: string
+                  example: ups
+                description: The carrier codes
+              countryCode:
+                example: DE
+                type: string
+                description: The country as ISO 3166-1 alpha-2 code
+              city:
+                example: Neuss
+                type: string
+                description: The city name
+              postCode:
+                example: '41460'
+                type: string
+                description: The postcode
+              street:
+                example: Markt 2
+                type: string
+                description: The street name and building number
+              state:
+                example: ''
+                type: string
+                description: Abbreviation of the state; the state required only for US and Canada
+              radius:
+                example: 10
+                type: integer
+                description: The radius in kilometers around the specified address
+              onlyOpen:
+                example: false
+                type: boolean
+                description: Show only open access points
+            required:
+              - radius
+              - countryCode
+              - carrierCodes
+              - onlyOpen
+            type: object
+      responses:
+        '200':
+          description: The Carrier aaccess points collection response
+          schema:
+            items:
+              $ref: '#/definitions/AccessPointsResponse'
+            type: array
+      tags:
+        - Carrier
+  /v1/cart/total:
+    post:
+      summary: Get cart total
+      description: Get cart total costs with a description of the calculations
+      operationId: postCartTotal
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: cart
+          in: body
+          required: true
+          description: The List of shipment id and voucher code
+          schema:
+            $ref: '#/definitions/CartTotalInput'
+      responses:
+        '201':
+          description: Total shipments cost with description of the calculation.
+          schema:
+            $ref: '#/definitions/CartTotalOutput'
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: You cart is empty!
+      tags:
+        - Cart
+  /v1/connections:
+    get:
+      summary: Retrieves the collection of Connection resources.
+      produces:
+        - application/json
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Status of connections
+          type: string
+          enum:
+            - new
+            - in_progress
+            - error
+            - success
+        - name: connectionType
+          in: query
+          required: false
+          description: Connection type ID
+          type: number
+        - name: sort[status]
+          in: query
+          required: false
+          type: string
+          description: Sort by status
+          enum:
+            - asc
+            - desc
+        - name: sort[connectionType]
+          in: query
+          required: false
+          type: string
+          description: Sort by connectionType
+          enum:
+            - asc
+            - desc
+        - name: sort[modified]
+          in: query
+          required: false
+          type: string
+          description: Sort by modified
+          enum:
+            - asc
+            - desc
+        - name: page
+          in: query
+          required: false
+          description: The collection page number
+          type: integer
+        - name: itemsPerPage
+          in: query
+          required: false
+          description: The number of items per page
+          type: integer
+      responses:
+        '200':
+          description: Connection collection response
+          schema:
+            items:
+              $ref: '#/definitions/ConnectionsCollection'
+            type: array
+      tags:
+        - Connection
+    post:
+      summary: Create a Connection
+      description: |-
+        Creates a new connection.
+
+        **This API call is for e-commerce / shop plugin developers only.**
+
+        As a registered plugin developer, you have received additional, separate information for this call.
+        If you would like to create a new shop plugin, please contact our customer support for more information.
+      operationId: CreateConnection
+      consumes: []
+      produces:
+        - application/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateConnection'
+      responses:
+        '201':
+          description: The connection resource created
+          schema:
+            $ref: '#/definitions/CreateConnectionResult'
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      tags:
+        - Connection
+  /v1/connections/{uuid}:
+    get:
+      summary: Get the Connection
+      produces:
+        - application/json
+      parameters:
+        - name: uuid
+          in: path
+          description: 'Connection uuid. For example: s_d6694ae6eb37465a81c35ebaa0045b8c'
+          required: true
+          type: string
+          maxLength: 34
+      responses:
+        '200':
+          description: The connection resource updated
+          schema:
+            $ref: '#/definitions/Connection'
+        '404':
+          description: the Connection not found
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Connection
+  /v1/orders:
+    get:
+      summary: Retrieves the collection of Order resources.
+      operationId: get_appOrderCollection
+      produces:
+        - application/json
+      parameters:
+        - name: export
+          in: query
+          required: false
+          type: integer
+          description: 'Use this parameter with value 1 to export data. For example: 1'
+        - name: paymentMethod[]
+          in: query
+          required: false
+          type: array
+          items:
+            type: string
+          description: 'Filter by array of exact payment method names. For example: ["paypal", "sofort"]'
+          collectionFormat: multi
+        - name: paymentStatus
+          in: query
+          required: false
+          type: string
+          description: Filter by Payment status number. Use prefix 1 for unpaid and 0 for paid"
+        - name: created[before]
+          in: query
+          required: false
+          type: string
+          description: 'Filter by created before the date and/or time. For example: "2020-09-19T00:00:00.000"'
+        - name: created[after]
+          in: query
+          required: false
+          type: string
+          description: 'Filter by created after the date and/or time.  For example: "2020-09-19T00:00:00.000"'
+        - name: sort[created]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by created.  For example: "asc"'
+        - name: sort[gross]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by gross.  For example: "desc"'
+        - name: sort[orderNumber]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by orderNumber.  For example: "asc"'
+        - name: sort[unpaid]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by unpaid.  For example: "desc"'
+        - name: search
+          in: query
+          required: false
+          type: string
+          description: 'Full text search by data: - Shipping number - Tracking number - Pickup code - Sender address (return address) - Recipient address - Billing address - E-mail address (email_label_copy OR email_tracking)'
+        - name: page
+          in: query
+          required: false
+          description: The collection page number
+          type: integer
+        - name: itemsPerPage
+          in: query
+          required: false
+          description: The number of items per page, 10 by default
+          type: integer
+      responses:
+        '200':
+          description: Order collection response
+          schema:
+            items:
+              $ref: '#/definitions/OrdersOutput'
+            type: array
+        '404':
+          description: Resource not found
+      tags:
+        - Order
+    post:
+      summary: Make a payment.
+      operationId: postOrders
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: order
+          in: body
+          schema:
+            $ref: '#/definitions/OrdersPostInput'
+      responses:
+        '200':
+          description: Payment resource created
+          schema:
+            $ref: '#/definitions/OrdersPostOutput'
+        '400':
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Resource not found
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Order
+  /v1/orders/{id}:
+    get:
+      summary: Retrieves a Order resource.
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+      responses:
+        '200':
+          description: Order resource response
+          schema:
+            $ref: '#/definitions/OrderOutput'
+        '404':
+          description: Resource not found
+      tags:
+        - Order
+  /v1/orders/{id}/documents:
+    get:
+      summary: Retrieves a OrderDocuments resource.
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Order number
+      responses:
+        '200':
+          description: OrderDocuments resource response
+          schema:
+            $ref: '#/definitions/OrderDocuments'
+        '404':
+          description: Resource not found
+      tags:
+        - Order
+  /v1/shipments:
+    get:
+      tags:
+        - Shipment
+      summary: Get Shipments
+      description: Gets a list of all shipments. You can filter and sort the shipments. The pagination is done by limit and offset parameters.
+      operationId: GetShipments
+      produces:
+        - application/json
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Status of shipments
+          type: string
+          default: all
+          enum:
+            - all
+            - missing_data
+            - ready
+            - completed
+            - in_transit
+            - in_delivery
+            - delivered
+            - in_progress
+            - exception
+            - undelivered
+            - archived
+            - drafts
+            - ordered
+            - isThirdParty
+            - checkout
+            - get_rates
+            - save_changes
+            - delete
+            - buy
+            - buy_in_progress
+        - name: importProgressStatus
+          in: query
+          required: false
+          description: Import Progress Status of shipments
+          type: string
+          enum:
+            - checkout
+            - get_rates
+            - save_changes
+            - delete
+            - buy
+            - buy_in_progress
+        - name: created[before]
+          in: query
+          required: false
+          type: string
+          description: 'Filter by created before the date and/or time. For example: "2020-09-19T00:00:00.000"'
+        - name: created[after]
+          in: query
+          required: false
+          type: string
+          description: 'Filter by created after the date and/or time.  For example: "2020-09-19T00:00:00.000"'
+        - name: sort[created]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by created.  For example: "asc"'
+        - name: sort[modified]
+          in: query
+          required: false
+          type: string
+          description: 'Sort by modified.  For example: "desc"'
+        - name: search
+          in: query
+          required: false
+          description: Full text search
+          type: string
+        - name: orderNumber
+          in: query
+          required: false
+          type: string
+          description: Filter shipments by orderNumber
+        - name: page
+          in: query
+          required: false
+          description: The collection page number
+          type: integer
+        - name: itemsPerPage
+          in: query
+          required: false
+          description: The number of items per page
+          type: integer
+        - name: pagination
+          in: query
+          required: false
+          description: Client enable pagination
+          type: boolean
+      responses:
+        '200':
+          description: Status 200
+          schema:
+            items:
+              $ref: '#/definitions/Shipment'
+            type: array
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+    post:
+      tags:
+        - Shipment
+      summary: Create a Shipment
+      description: |
+        Creates a new shipment.
+        If you are using an e-commerce connection, you must specify the order data with "connection_custom_data".
+      operationId: CreateShipment
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateShipment'
+      responses:
+        '200':
+          description: Status 200
+          schema:
+            $ref: '#/definitions/CreateShipmentResult'
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+  /v1/shipments/{shipment_id}:
+    get:
+      tags:
+        - Shipment
+      summary: Retrieve a Shipment
+      description: Get a specific shipment based on the given shipment ID.
+      operationId: GetShipment
+      produces:
+        - application/json
+      parameters:
+        - name: shipment_id
+          in: path
+          required: true
+          type: string
+          x-example: s_fb1bc92aba1c4d70a3eaa44d687ae179
+      responses:
+        '200':
+          description: Status 200
+          schema:
+            $ref: '#/definitions/Shipment'
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+    put:
+      summary: Replaces the Shipment resource.
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: shipment_id
+          in: path
+          required: true
+          type: string
+        - name: shipment
+          in: body
+          description: The updated Shipment resource
+          schema:
+            $ref: '#/definitions/UpdateShipment'
+      responses:
+        '200':
+          description: Shipment resource updated
+          schema:
+            $ref: '#/definitions/Shipment'
+        '400':
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/Exception'
+        '404':
+          description: Resource not found
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+    patch:
+      summary: Updates the Shipment resource.
+      operationId: patch_v1ShipmentItem
+      consumes:
+        - application/merge-patch+json
+      produces:
+        - application/json
+      parameters:
+        - name: shipment_id
+          in: path
+          required: true
+          type: string
+        - name: shipment
+          in: body
+          description: The updated Shipment resource
+          schema:
+            $ref: '#/definitions/CreateShipment'
+      responses:
+        '200':
+          description: Shipment resource updated
+          schema:
+            $ref: '#/definitions/Shipment'
+        '400':
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/Exception'
+        '404':
+          description: Resource not found
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+    delete:
+      summary: Removes the Shipment resource.
+      parameters:
+        - name: shipment_id
+          in: path
+          required: true
+          type: string
+      responses:
+        '204':
+          description: Shipment resource deleted
+        '404':
+          description: Resource not found
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+  /v1/shipments/cheapest:
+    post:
+      summary: Update shipments rate
+      description: Update shipments rate with cheapest tariff
+      operationId: updateShipmentRateCheapestTariffV1
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: shipment
+          in: body
+          description: The new Shipment resource
+          required: true
+          schema:
+            type: object
+            properties:
+              shipmentIds:
+                type: array
+                items:
+                  type: string
+                  description: Shipment uuids
+                  example: s_ca213cb9368c412291b8441c90c95592
+              rateInput:
+                $ref: '#/definitions/ShipmentCheapestRateInput'
+        - name: shippingType
+          in: query
+          required: false
+          description: Rate shipping type
+          type: string
+          enum:
+            - pickup
+            - shop
+        - name: tariffType
+          in: query
+          required: false
+          description: Rate tariff type
+          type: string
+          enum:
+            - Same Day
+            - Express
+            - Economy
+            - Standard
+        - name: carrier
+          in: query
+          required: false
+          description: Rate carrier
+          type: string
+          enum:
+            - UPS
+            - DHL Express
+            - TNT
+            - FedEx
+            - dpd
+            - GLS
+            - JUMiNGO Cargo
+            - JUMiNGO Direct
+            - JUMiNGO Express
+            - Der Kurier
+            - bgm
+        - name: sort
+          in: query
+          required: false
+          description: Results sorting
+          type: string
+          enum:
+            - fastest
+            - cheapest
+      responses:
+        '201':
+          description: Status 201
+        '400':
+          description: Status 400 (Bad Request)
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+  /v1/shipments/{uuid}/file/upload/{type}:
+    post:
+      summary: Uploads a commercial invoice or an export declaration for a shipment
+      consumes:
+        - multipart/form-data
+      produces:
+        - application/json
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          type: string
+          description: The shipment uuid. E.g. s_fbf8e2a57185478194fa264583b5b388
+        - name: type
+          in: path
+          required: true
+          type: string
+          description: The document type for the shipment to be uploaded. E.g. <b>commercial-invoice</b> or <b>export-declaration</b> 
+        - name: file
+          in: formData
+          required: false
+          type: file
+      responses:
+        '200':
+          description: File was uploaded
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+    delete:
+      summary: Deletes a commercial invoice or an export declaration for a shipment
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          type: string
+          description: The shipment uuid. E.g. s_fbf8e2a57185478194fa264583b5b388
+        - name: type
+          in: path
+          required: true
+          type: string
+          description: The document type for the shipment to be deleted. E.g. <b>commercial-invoice</b> or <b>export-declaration</b> 
+      responses:
+        '204':
+          description: File was deleted
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/Exception'
+      tags:
+        - Shipment
+  /v1/shipment-rates:
+    post:
+      tags:
+        - ShipmentRate
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      summary: Returns shipment rates for a given shipment.
+      description: |
+        With this endpoint you can fetch available shipment rates for a given shipment. It is necessary to include a valid shipmentId in the request body. Best practice is to create a shipment first, including the sender and delivery address, the packaging type and all package dimensions. The returned shipment ID can be used in the shipment-rates call to get all available rates for this shipment from the JUMiNGO system.
+        
+        **Minimum input**
+        replace shipment id with shipment from your account to receive available rates. Although it is not required to include the packaging type ID in the request, the results will be more relevant if you add one.
+        ```
+          {
+            "shipmentId":"s_2b28a63d65684f0aa4bcca24dafdc9df",
+            "filterData": {
+              "timeMax": 1440,
+              "timeMin": 0
+            },
+            "settings":{
+              "mode":"m"
+            }
+          }
+        ```
+        **Get data for a single rate**
+        replace shipment id with shipment from your account and valid tariffId that is suitable for this shipment id
+        ```
+          {
+            "shipmentId": "s_2b28a63d65684f0aa4bcca24dafdc9df",
+            "filterData": {
+              "timeMax": 1440,
+              "timeMin": 0
+            },            
+            "settings": {
+              "mode": "single",
+              "tariffId": "s-420"
+            }
+          }
+        ```
+      parameters:
+        - name: shipmentRate
+          in: body
+          schema:
+            $ref: '#/definitions/ShipmentRateInput'
+      responses:
+        '200':
+          description: ShipmentRate resource retrieved
+          schema:
+            $ref: '#/definitions/ShipmentRateOutput'
+        '400':
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+definitions:
+  AccessPoints:
+    type: object
+    description: Contains the data of the carrier access points.
+    properties:
+      id:
+        type: integer
+        description: Carrier Access Point id
+        example: 118911
+      name:
+        type: string
+        description: Carrier Access Point name
+        example: NEUSSER SCHUHREPARATUR & SCHLU
+      type:
+        type: string
+        description: Carrier Access Point type
+        example: UPS Access Point&trade;
+      city:
+        type: string
+        description: City of the Carrier Access Point
+        example: NEUSS
+      street:
+        type: string
+        description: The adress of the Carrier Access Point
+        example: NIEDERWALLSTRASSE 31
+      postCode:
+        type: string
+        description: Postal code of the Carrier Access Point
+        example: 41460
+      countryCode:
+        $ref: '#/definitions/CountryCode'
+      state:
+        $ref: '#/definitions/State'
+      latitude:
+        type: string
+        description: The latitude of geo position
+        example: '6.687880039'
+      longitude:
+        type: string
+        description: The longitude of geo position
+        example: '6.687880039'
+      distance:
+        type: string
+        description: The distance from selected location in request
+        example: '0.5'
+      distanceCode:
+        type: string
+        description: The distance units
+        maxLength: 2
+        example: KM
+      hoursOfOperation:
+        type: array
+        items:
+          type: object
+          description: The carrier Access Point hours of operation time
+          properties:
+            dayName:
+              type: string
+              description: The day name in the current language.
+              example: Montag
+            workingHours:
+              type: string
+              description: Range of working hours throughout the day
+              example: 05:00-19:00
+            lunchBreak:
+              type: string
+              description: Range of lunch breaking hours
+              example: 13:00-14:00
+            workingDay:
+              type: boolean
+              description: Is a workable day
+              example: true
+      workState:
+        type: string
+        description: Current working state
+        example: opened
+        enum:
+          - opened
+          - closes soon
+          - closed
+  AccessPointsResponse:
+    type: object
+    description: Contains the data of the carrier response.
+    properties:
+      id:
+        type: integer
+        description: Request id
+        example: 1
+      accessPoints:
+        type: array
+        items:
+          $ref: '#/definitions/AccessPoints'
+      errors:
+        type: array
+        items:
+          type: object
+          description: Error messages for invalid carriers
+          properties:
+            carrier:
+              type: string
+              description: Carrier code
+              example: ups
+            messages:
+              type: array
+              items:
+                type: string
+                example: 'postCode: This value should not be blank'
+  CartTotalCalculatorResult:
+    type: object
+    required:
+      - shipmentIds
+    properties:
+      id:
+        type: integer
+        description: id
+        example: 1
+      tax:
+        type: number
+        format: float
+        description: The tax value
+        example: 2.82
+      taxNet:
+        type: number
+        format: float
+        description: The tax net
+        example: 14.84
+      taxFreeNet:
+        type: number
+        format: float
+        description: The taxfree net
+        example: 12.17
+      taxes:
+        type: object
+        properties:
+          DE:
+            type: object
+            description: Country code
+            properties:
+              tax_name:
+                type: string
+                example: MwSt.
+              tax_countryCode:
+                $ref: '#/definitions/CountryCode'
+              tax_rate:
+                type: number
+                format: float
+                example: 19
+              tax_id:
+                type: integer
+                example: 1
+              tax_amount:
+                type: number
+                format: float
+                example: 2.82
+      taxDefaultName:
+        type: string
+        description: The tax default name
+        example: MwSt.
+      taxId:
+        type: string
+        description: The tax id
+        example: DE293163480
+      voucherValue:
+        type: number
+        format: float
+        description: The value by the voucher
+        example: 0
+      voucherPercent:
+        type: number
+        format: float
+        description: The percent by the voucher
+        example: 0
+      voucherCode:
+        type: string
+        description: The voucher code
+        example: ''
+      voucherType:
+        type: string
+        description: The type of voucher
+        example: ''
+      voucherOrderNumbers:
+        type: string
+        description: The order number of vaucher
+        example: ''
+      gross:
+        type: number
+        format: floatt
+        description: The gross
+        example: 29.83
+      subtotal:
+        type: number
+        format: float
+        description: The Subtotal cost
+        example: 29.83
+      surcharges:
+        type: number
+        format: float
+        description: The surcharges
+        example: 0
+      plusProductSurcharges:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: id
+            example: 1
+          minSurcharge:
+            type: number
+            format: float
+            description: The minimal surcharge
+            example: 0.42
+          percentSurcharge:
+            type: integer
+            description: The percent of surcharge
+            example: 10
+          price:
+            type: number
+            format: float
+            description: The price
+            example: 0.5
+          currency:
+            type: string
+            description: Designation Currency
+            minLength: 3
+            maxLength: 3
+            example: EUR
+      additionalServicesSeparately:
+        type: object
+        properties:
+          standard_insurance_total:
+            type: number
+            format: float
+            description: total of all standard insurance costs
+            example: 0.5
+          standard_insurance_total_uvp:
+            type: number
+            format: float
+            description: total of all uvp/original standard insurance costs if discount applies
+            example: 0.5
+          premium_insurance_total:
+            type: number
+            format: float
+            description: total of all premium insurance costs
+            example: 0.5
+          premium_insurance_total_uvp:
+            type: number
+            format: float
+            description: total of all uvp/original premium insurance costs if discount applies
+            example: 0.5
+          export_declaration_total:
+            type: number
+            format: float
+            description: total of all export declaration costs
+            example: 0.5
+          export_declaration_total_uvp:
+            type: number
+            format: float
+            description: total of all uvp/original export declaration costs if discount applies
+            example: 0.5
+          shipping_costs_total_uvp:
+            type: number
+            format: float
+            description: total of all uvp/original rate costs if discount applies
+            example: 0.5
+    description: Contains the data of the cart total calculator result.
+  CartTotalInput:
+    type: object
+    required:
+      - shipmentIds
+    properties:
+      shipmentIds:
+        type: array
+        items:
+          type: string
+        description: The list of shipment uuid
+        example:
+          - s_642bf5ab244c4380a379f0c8877f69b3
+          - s_42499ae0e73843ada5e313f1eaca8779
+      voucherCode:
+        type: string
+        description: The voucher code
+        example: XmasDiscount
+    description: Contains the List of shipment uuid and voucher code.
+  CartTotalOutput:
+    type: object
+    required:
+      - total
+      - paymentMethods
+    properties:
+      total:
+        type: object
+        description: Cart Total Result
+        $ref: '#/definitions/CartTotalCalculatorResult'
+      paymentMethods:
+        type: array
+        description: List of available payment methods
+        items:
+          $ref: '#/definitions/PaymentMethodsOutput'
+      shipments:
+        type: array
+        description: List of calculated shipments
+        items:
+          $ref: '#/definitions/Shipment'
+    description: Contains total and payment metods data
+  ConfirmationDocument:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Document name
+        example: A-200206AJ75-1.pdf
+      type:
+        type: string
+        description: Type of document
+        example: confirmation
+      reference:
+        type: string
+        description: Reference
+        example: 200206AJ75-1
+      file:
+        type: string
+        description: Base64 file content
+  Connection:
+    type: object
+    properties:
+      id:
+        type: integer
+        description: Connection id
+        example: 1
+      uuid:
+        type: string
+        description: identifier of connection
+        example: 5e3c1411
+      name:
+        type: string
+        description: Name of connection
+        example: test
+      connectionTypeId:
+        type: integer
+        description: identifier of connection type
+        example: test
+      active:
+        type: integer
+        description: identifier whether connection active or not
+        example: test
+      lastSynced:
+        type: string
+        description: identifier last sync date
+        example: noch nie
+      initSync:
+        type: string
+        description: identifier connection sync period
+        example: 0d
+      syncPeriod:
+        type: string
+        description: identifier whether connection active or not
+        example: 4h
+      sendTrackingMail:
+        type: integer
+        description: identifier whether send tracking email or not
+        example: 1
+        default: 0
+      connectionDetails:
+        type: array
+        items:
+          type: string
+        description: Connection details
+      status:
+        type: string
+        description: Connection status
+        example: new
+      message:
+        type: string
+      webhookUrl:
+        type: string
+        description: Webhook url address
+      deleted:
+        type: integer
+        description: identifier whether connection was deleted or not
+        example: 1
+        default: 0
+      created:
+        type: string
+        format: date-time
+        description: Connection creation date
+        example: 21.04.2020 2 Uhr
+      modified:
+        type: string
+        format: date-time
+        description: Connection creation date
+        example: 21.04.2020 2 Uhr
+      connectionType:
+        $ref: '#/definitions/ConnectionType'
+      syncPeriodText:
+        type: string
+        description: Description of sync period
+        example: alle 4 Stunden
+      dates_aggregation:
+        type: array
+        items:
+          type: object
+          description: 'The key of item is name of the date. For example: "LastSynced"'
+          properties:
+            date:
+              type: string
+              description: Date in Y-m-d format
+              example: '2020-02-06'
+            time:
+              type: string
+              description: Time in H:i:s format
+              example: '14:21:28'
+            minutes:
+              type: integer
+              description: Time minutes
+              example: 1440
+      receiveWebhook:
+        type: boolean
+        description: Is receive webhook enabled for connection
+  ConnectionCustomData:
+    type: object
+    required:
+      - buyer_name
+      - items
+      - order_date
+      - order_number
+      - order_status
+      - shipping_cost_amount
+      - shipping_cost_currency
+      - shipping_method
+      - sub_total_amount
+      - sub_total_currency
+      - tax_amount
+      - tax_currency
+      - total_amount
+      - total_currency
+    properties:
+      order_number:
+        type: string
+        description: Order number
+        maxLength: 255
+        example: 123-456-789
+      order_date:
+        type: string
+        format: date-time
+        description: Order date
+        example: '2018-06-30T12:52:03Z'
+      order_status:
+        type: string
+        description: Order Status
+        maxLength: 255
+        example: paid
+      sub_total_amount:
+        type: number
+        format: float
+        description: Subtotal
+        minimum: 0
+        example: 15.66
+      sub_total_currency:
+        $ref: '#/definitions/Currency'
+      tax_amount:
+        type: number
+        format: float
+        description: Tax amount
+        minimum: 0
+        example: 5.19
+      tax_currency:
+        $ref: '#/definitions/Currency'
+      shipping_cost_amount:
+        type: number
+        format: float
+        description: Shipping costs of the order
+        minimum: 0
+        example: 2.99
+      shipping_cost_currency:
+        $ref: '#/definitions/Currency'
+      total_amount:
+        type: number
+        format: float
+        description: Total
+        minimum: 0
+        example: 13.44
+      total_currency:
+        $ref: '#/definitions/Currency'
+      shipping_method:
+        type: string
+        description: Customer-selected delivery method
+        maxLength: 255
+        example: next day
+      earliest_delivery_date:
+        type: string
+        format: date
+        description: Earliest delivery date
+        example: '2018-07-01'
+      latest_delivery_date:
+        type: string
+        format: date
+        description: Latest delivery date
+        example: '2018-07-01'
+      payment_method:
+        type: string
+        description: Payment method
+        maxLength: 255
+        example: others
+      payment_date:
+        type: string
+        format: date-time
+        description: Payment date
+        example: '2018-06-30T12:52:03Z'
+      buyer_name:
+        type: string
+        description: Full name of the buyer
+        maxLength: 255
+        example: John Doe
+      buyer_email:
+        type: string
+        description: Email address of the buyer
+        maxLength: 254
+        example: email@example.org
+      buyer_tax_id:
+        type: string
+        description: Tax number of the buyer
+        maxLength: 255
+        example: DE123456789
+      sale_channel:
+        type: string
+        description: Sales channel
+        maxLength: 255
+        example: main shop
+      notes:
+        type: string
+        description: Custom notes about the order
+        maxLength: 255
+        example: Treat with priority
+      items:
+        type: array
+        description: Items of the order
+        items:
+          $ref: '#/definitions/ConnectionCustomDataItem'
+    description: |-
+      Used to submit additional order data from e-commerce systems.
+      Contains the data of the order and one or more included items.
+      Required for shop / e-commerce connections, optional for API connections.
+  ConnectionCustomDataItem:
+    type: object
+    required:
+      - id
+      - price_amount
+      - price_currency
+      - quantity
+      - title
+    properties:
+      id:
+        type: string
+        description: Item ID
+        maxLength: 255
+        example: a-id-123
+      quantity:
+        type: integer
+        format: int32
+        description: The quantity of this item
+        minimum: 1
+        maximum: 999999999
+        example: 3
+      title:
+        type: string
+        description: Title of the item
+        maxLength: 255
+        example: T-Shirt
+      variant:
+        type: string
+        description: Variant of the item
+        maxLength: 255
+        example: size M, color red
+      sku:
+        type: string
+        description: Stock keeping unit value
+        maxLength: 255
+        example: sku123
+      condition:
+        type: string
+        description: Condition of the article
+        maxLength: 255
+        example: new
+      price_amount:
+        type: number
+        format: float
+        description: Total price of item(s)
+        minimum: 0
+        example: 1.23
+      price_currency:
+        $ref: '#/definitions/Currency'
+  ConnectionType:
+    type: object
+    properties:
+      id:
+        type: integer
+        description: Connection id
+        example: 1
+      version:
+        type: integer
+        description: Connection version
+        example: 1
+      description:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Name of connection type
+            example: eBay
+          description:
+            type: string
+            description: Description of connection type
+          image:
+            type: string
+            description: Location of connection type image
+            example: /img/connections/ebay.png
+          metaKeywords:
+            type: string
+            description: Meta keywords of connection type
+          metaDescription:
+            type: string
+            description: Meta description of connection type
+      formFields:
+        type: array
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+              example: siteId
+            label:
+              type: string
+              example: eBay Webseite (Land)
+            type:
+              type: string
+              example: select
+            options:
+              type: array
+              items:
+                type: string
+            required:
+              type: boolean
+              example: true
+            info:
+              type: string
+              example: info
+      isCreationViaApiAllowed:
+        type: boolean
+        description: Indicates whether the connection and shipments can only be created via api or via an account
+        example: true
+      isVisible:
+        type: boolean
+        description: Indicates whether the connection in the account can be selected when creating a new one
+        example: true
+      isSyncable:
+        type: boolean
+        description: Indicates whether the jumingo account can be synced with a button (ebay, amazon) or not (api, plugins)
+        example: true
+      showApiToken:
+        type: boolean
+        description: Specifies whether the api token should be displayed (for api and shop plugins)
+        example: true
+      hasCreateForm:
+        type: boolean
+        description: Indicates whether a connection is created via form or not (from external via shop plugin)
+        example: true
+  ConnectionsCollection:
+    type: array
+    items:
+      $ref: '#/definitions/Connection'
+  Country:
+    type: object
+    description: Country
+    properties:
+      id:
+        type: integer
+        description: Country id
+        example: 21
+      isoCode:
+        $ref: '#/definitions/CountryCode'
+      taxFree:
+        type: integer
+        description: Indicates that shipping from or to this country is VAT free
+        example: 1
+        default: 0
+      name:
+        type: string
+        description: Country name
+        maxLength: 50
+        example: Andorra
+      postCodeFree:
+        type: integer
+        description: Indicates that country does not have post codes
+        example: 1
+        default: 0
+      settings:
+        type: array
+        description: Custom country data
+        items:
+          type: object
+        example: []
+  CountryCode:
+    type: string
+    description: Country as ISO 3166-1 alpha-2 code
+    example: US
+    enum:
+      - AD
+      - AE
+      - AF
+      - AG
+      - AI
+      - AL
+      - AM
+      - AO
+      - AQ
+      - AR
+      - AS
+      - AT
+      - AU
+      - AW
+      - AX
+      - AZ
+      - BA
+      - BB
+      - BD
+      - BE
+      - BF
+      - BG
+      - BH
+      - BI
+      - BJ
+      - BL
+      - BM
+      - BN
+      - BO
+      - BQ
+      - BR
+      - BS
+      - BT
+      - BV
+      - BW
+      - BY
+      - BZ
+      - CA
+      - CC
+      - CD
+      - CF
+      - CG
+      - CH
+      - CI
+      - CK
+      - CL
+      - CM
+      - CN
+      - CO
+      - CR
+      - CU
+      - CV
+      - CW
+      - CX
+      - CY
+      - CZ
+      - DE
+      - DJ
+      - DK
+      - DM
+      - DO
+      - DZ
+      - EC
+      - EE
+      - EG
+      - EH
+      - ER
+      - ES
+      - ET
+      - FI
+      - FJ
+      - FK
+      - FM
+      - FO
+      - FR
+      - GA
+      - GB
+      - GD
+      - GE
+      - GF
+      - GG
+      - GH
+      - GI
+      - GL
+      - GM
+      - GN
+      - GP
+      - GQ
+      - GR
+      - GS
+      - GT
+      - GU
+      - GW
+      - GY
+      - HK
+      - HM
+      - HN
+      - HR
+      - HT
+      - HU
+      - IC
+      - ID
+      - IE
+      - IL
+      - IM
+      - IN
+      - IO
+      - IQ
+      - IR
+      - IS
+      - IT
+      - JE
+      - JM
+      - JO
+      - JP
+      - KE
+      - KG
+      - KH
+      - KI
+      - KM
+      - KN
+      - KP
+      - KR
+      - KW
+      - KY
+      - KZ
+      - LA
+      - LB
+      - LC
+      - LI
+      - LK
+      - LR
+      - LS
+      - LT
+      - LU
+      - LV
+      - LY
+      - MA
+      - MC
+      - MD
+      - ME
+      - MF
+      - MG
+      - MH
+      - MK
+      - ML
+      - MM
+      - MN
+      - MO
+      - MP
+      - MQ
+      - MR
+      - MS
+      - MT
+      - MU
+      - MV
+      - MW
+      - MX
+      - MY
+      - MZ
+      - NA
+      - NC
+      - NE
+      - NF
+      - NG
+      - NI
+      - NL
+      - 'NO'
+      - NP
+      - NR
+      - NU
+      - NZ
+      - OM
+      - PA
+      - PE
+      - PF
+      - PG
+      - PH
+      - PK
+      - PL
+      - PM
+      - PN
+      - PR
+      - PS
+      - PT
+      - PW
+      - PY
+      - QA
+      - RE
+      - RO
+      - RS
+      - RU
+      - RW
+      - SA
+      - SB
+      - SC
+      - SD
+      - SE
+      - SG
+      - SH
+      - SI
+      - SJ
+      - SK
+      - SL
+      - SM
+      - SN
+      - SO
+      - SR
+      - SS
+      - ST
+      - SV
+      - SX
+      - SY
+      - SZ
+      - TC
+      - TD
+      - TF
+      - TG
+      - TH
+      - TJ
+      - TK
+      - TL
+      - TM
+      - TN
+      - TO
+      - TR
+      - TT
+      - TV
+      - TW
+      - TZ
+      - UA
+      - UG
+      - UM
+      - US
+      - UY
+      - UZ
+      - VA
+      - VC
+      - VE
+      - VG
+      - VI
+      - VN
+      - VU
+      - WF
+      - WS
+      - XK
+      - YE
+      - YT
+      - ZA
+      - ZM
+      - ZW
+  CreateConnection:
+    type: object
+    required:
+      - name
+      - plugin_name
+      - plugin_version
+      - settings
+      - shop_url
+      - shop_version
+      - type_id
+      - webhook_url
+    properties:
+      name:
+        type: string
+        description: Name of the shop
+        maxLength: 255
+        example: my shop connection
+      type_id:
+        type: integer
+        example: 1
+        description: Connection type ID; please see external list of valid connection type IDs.
+      webhook_url:
+        type: string
+        description: URL to which the webhooks should be sent
+        maxLength: 2000
+        example: https://www.example.org/
+      shop_url:
+        type: string
+        description: URL of the shop
+        maxLength: 2000
+        example: https://www.example.org/
+      shop_version:
+        type: string
+        description: Version of the shop
+        maxLength: 255
+        example: v1.0 beta
+      plugin_name:
+        type: string
+        description: Name of the plugin
+        maxLength: 255
+        example: my shop plugin
+      plugin_version:
+        type: string
+        description: Version of the plugin
+        maxLength: 255
+        example: v1.1
+      settings:
+        type: string
+        description: Shop settings
+        maxLength: 5000
+    description: Body for request to create a connection.
+  CreateConnectionResult:
+    type: object
+    properties:
+      connection_uuid:
+        type: string
+        example: c_dfd82f79758545adb67e22d4a6102f47
+    description: Returns the connection ID.
+  CreateShipment:
+    type: object
+    required:
+      - details
+      - packages
+      - from_address
+      - to_address
+    properties:
+      from_address:
+        $ref: '#/definitions/CreateShipmentAddress'
+      to_address:
+        $ref: '#/definitions/CreateShipmentAddress'
+      details:
+        $ref: '#/definitions/CreateShipmentDetails'
+      packages:
+        type: array
+        description: Packages of the shipment
+        items:
+          $ref: '#/definitions/CreateShipmentPackage'
+      customs_invoice:
+        $ref: '#/definitions/CustomsInvoiceInput'
+      connection:
+        $ref: '#/definitions/CreateShipmentConnection'
+      rate:
+        $ref: '#/definitions/CreateShipmentRate'
+      label_format:
+        type: string
+        description: Label format
+        enum:
+          - A4
+          - A6
+  UpdateShipment:
+    type: object
+    required:
+      - details
+      - packages
+      - from_address
+      - to_address
+    properties:
+      from_address:
+        $ref: '#/definitions/CreateShipmentAddress'
+      to_address:
+        $ref: '#/definitions/CreateShipmentAddress'
+      billing_address:
+        $ref: '#/definitions/ShipmentAddress'
+      details:
+        $ref: '#/definitions/CreateShipmentDetails'
+      packages:
+        type: array
+        description: Packages of the shipment
+        items:
+          $ref: '#/definitions/CreateShipmentPackage'
+      customs_invoice:
+        $ref: '#/definitions/CustomsInvoiceInput'
+      connection:
+        $ref: '#/definitions/CreateShipmentConnection'
+      rate:
+        $ref: '#/definitions/CreateShipmentRate'
+      label_format:
+        type: string
+        description: Label format
+        enum:
+          - A4
+          - A6
+  CreateShipmentAddress:
+    type: object
+    required:
+      - city
+      - country
+      - name
+      - street
+    properties:
+      company:
+        type: string
+        description: Company name
+        maxLength: 35
+        example: Test Corp.
+      name:
+        type: string
+        description: First and Last Name
+        maxLength: 35
+        example: John Doe
+      street:
+        type: string
+        description: First address line (usually street name and house number)
+        maxLength: 35
+        example: 100 West 33rd Street
+      street2:
+        type: string
+        description: Second address line for further information
+        maxLength: 35
+        example: Apt 123
+      zip:
+        type: string
+        description: Postal code of the address; is required if the country needs a postal code
+        maxLength: 10
+        example: '10001'
+      city:
+        type: string
+        description: Name of the city
+        maxLength: 30
+        example: New York
+      state:
+        $ref: '#/definitions/StateCode'
+      country:
+        $ref: '#/definitions/CountryCode'
+      phone:
+        type: string
+        description: Phone number
+        maxLength: 35
+        example: '1234567890'
+      settings:
+        type: object
+        properties:
+          email:
+            type: string
+            example: test@email.com
+        description: Custom address data
+  CreateShipmentConnection:
+    type: object
+    required:
+      - connection_uuid
+    properties:
+      connection_uuid:
+        type: string
+        description: The ID of the connection to be used. Each connected e-commerce system has a Connection ID. An overview of the systems including the IDs can be found in your user account.
+        example: c_891547f2fca547e798ba61dbf89acdde
+      connection_item_uuid:
+        type: string
+        description: Your individual item ID of the shipment. Mostly corresponds to the order number in your shop. Item IDs must be unique. Required for shop / e-commerce connections, optional for API connections.
+        example: my-unique-item-id
+      validation_mode:
+        type: string
+        description: This sets the validation mode. In strict mode, each validation error (e.g. more characters than allowed) results in an error response. In lax mode, the shipment is created despite validation errors. Incorrect values are removed or shortened accordingly. The lax validation mode is intended to be able to safely import the shipments from e-commerce systems and to complete them afterwards.
+        default: strict
+        enum:
+          - strict
+          - lax
+        example: strict
+      connection_custom_data:
+        $ref: '#/definitions/ConnectionCustomData'
+  CreateShipmentDetails:
+    type: object
+    required:
+      - content_description
+      - value_amount
+      - value_currency
+      - email
+    properties:
+      value_amount:
+        type: integer
+        format: int32
+        description: Goods value of the consignment; needed for the customs
+        minimum: 1
+        maximum: 9999999
+        example: 200
+      value_currency:
+        $ref: '#/definitions/CurrencyCode'
+      content_description:
+        type: string
+        description: Description of the contents of the package(s); needed for the customs
+        maxLength: 35
+        example: sample
+      reference_number:
+        type: string
+        description: A reference text that you can use to identify your shipment, e.g. an order number of your merchandise management system. Will be printed on the shipping label in most cases.
+        maxLength: 35
+        example: my-reference
+      email:
+        type: string
+        description: If specified, after the order has been placed, an email will be use for user registration
+        maxLength: 254
+        example: email@example.org
+      email_tracking:
+        type: string
+        description: If specified, after the order has been placed, an email will be sent to this email address with the tracking link
+        maxLength: 254
+        example: email@example.org
+      email_label_copy:
+        type: string
+        description: If specified, after the order has been placed, an additional email with the shipping label will be sent to this email address
+        maxLength: 254
+        example: email@example.org
+      insurance_amount:
+        type: integer
+        format: int32
+        description: Amount of additional insurance value
+        minimum: 0
+        maximum: 20000
+        example: 200
+      insurance_currency:
+        $ref: '#/definitions/CurrencyCode'
+      extra_insurance_value:
+        type: integer
+        description: Amount of extra insurance value
+        example: 300
+      extra_insurance_type:
+        type: string
+        description: 'Type of insurance. Possible values: standard | premium'
+        enum:
+          - standard
+          - premium
+        default: standard
+      export_license:
+        type: boolean
+        description: Indicate if you need an export license and want to buy it along with the shipment
+      packaging_type:
+        $ref: '#/definitions/PackagingType'
+      hs_tariff_number:
+        type: string
+        description: Hs number for import/export goods defining the type of the good for customs.
+        example: '61091000'
+      extra_export_license_number:
+        type: string
+        description: Extra export license number
+        example: '4200042'
+      settings:
+        type: object
+        description: Custom settings
+        example: []
+  CreateShipmentPackage:
+    type: object
+    required:
+      - height
+      - length
+      - weight
+      - width
+    properties:
+      weight:
+        type: number
+        format: float
+        description: Weight of the package in kg
+        minimum: 0.1
+        maximum: 9999999
+        example: 0.1
+      length:
+        type: integer
+        format: int32
+        description: Length of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 18
+      width:
+        type: integer
+        format: int32
+        description: Width of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 19
+      height:
+        type: integer
+        format: int32
+        description: Height of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 20
+  CreateShipmentRate:
+    type: object
+    required:
+      - shipper_tariff_id
+      - shipping_type
+      - pickup_date
+      - pickup_min_time
+      - pickup_max_time
+    properties:
+      shipper_tariff_id:
+        type: string
+        description: The shipper tariff id
+        example: '2'
+      shipping_type:
+        type: string
+        description: The shipping type indicates whether the shipment must be delivered in a shop or picked up by a driver.
+        enum:
+          - pickup
+          - shop
+        example: pickup
+      pickup_date:
+        type: string
+        format: date
+        description: The date for which the collection was arranged.
+        example: '2020-07-14T17:10:37Z'
+      pickup_min_time:
+        type: string
+        description: The earliest time at which the shipment is picked up.
+        example: '10:00:00'
+      pickup_max_time:
+        type: string
+        description: The latest time by which the shipment is picked up.
+        example: '18:00:00'
+  CreateShipmentResult:
+    type: object
+    properties:
+      shipment_id:
+        type: string
+        example: s_fb1bc92aba1c4d70a3eaa44d687ae179
+      warnings:
+        type: object
+        properties:
+          messages:
+            type: array
+            items:
+              type: string
+              example: error message
+          count:
+            type: integer
+    description: Returns the shipment ID.
+  Currency:
+    type: string
+    description: Currency as ISO 4217 code
+    enum:
+      - EUR
+      - GBP
+      - USD
+      - CAD
+      - CHF
+      - JPY
+      - ILS
+      - HKD
+      - RUB
+      - DKK
+      - SEK
+      - NOK
+      - CZK
+      - HUF
+      - PLN
+      - AUD
+      - BRL
+      - MYR
+      - MXN
+      - TWD
+      - NZD
+      - PHP
+      - SGD
+      - THB
+  CurrencyCode:
+    type: string
+    description: Currency as ISO 4217 code
+    enum:
+      - EUR
+      - GBP
+      - USD
+      - CAD
+      - CHF
+      - JPY
+      - ILS
+      - HKD
+      - RUB
+      - DKK
+      - SEK
+      - NOK
+      - CZK
+      - HUF
+      - PLN
+      - AUD
+      - BRL
+      - MYR
+      - MXN
+      - TWD
+      - NZD
+      - PHP
+      - SGD
+      - THB
+  CustomsInvoiceInput:
+    type: object
+    properties:
+      invoiceNumber:
+        type: string
+        description: Invoice Number
+        example: invoice_number_123
+      invoiceDate:
+        type: string
+        format: date
+        description: Invoice Date
+        example: '2022-08-28'
+      currency:
+        $ref: '#/definitions/CurrencyCode'
+      exportReason:
+        type: string
+        enum:
+          - Gift
+          - Commercial
+          - Personal
+          - Return
+          - Claim
+          - Temporary
+          - Relocation
+          - Sample
+      remarks:
+        type: array
+        items:
+          type: string
+          example: NIEDERWALLSTRASSE 31
+        description: Remarks
+        minItems: 0
+        maxItems: 3
+      lineItems:
+        type: array
+        items:
+          $ref: '#/definitions/CustomsLineItemInput'
+  CustomsInvoiceOutput:
+    type: object
+    properties:
+      invoiceNumber:
+        type: string
+        description: Invoice Number
+        example: invoice_number_123
+      invoiceDate:
+        type: string
+        format: date
+        description: Invoice Date
+        example: '2022-08-28'
+      currency:
+        $ref: '#/definitions/CurrencyCode'
+      exportReason:
+        type: string
+        enum:
+          - Gift
+          - Commercial
+          - Personal
+          - Return
+          - Claim
+          - Temporary
+          - Relocation
+          - Sample
+      remarks:
+        type: array
+        items:
+          type: string
+          example: NIEDERWALLSTRASSE 31
+        description: Remarks
+        minItems: 0
+        maxItems: 3
+      lineItems:
+        type: array
+        items:
+          $ref: '#/definitions/CustomsLineItemOutput'
+  CustomsLineItemInput:
+    type: object
+    properties:
+      content:
+        type: string
+        description: Shipment content
+        example: T-Shirts
+      quantity:
+        type: integer
+        description: Quantity of items
+        example: 12
+      unitOfMeasurement:
+        type: string
+        description: Unit Of Measurement
+        enum:
+          - PCS
+          - M
+          - M2
+          - M3
+          - L
+          - KG
+      netWeight:
+        type: number
+        format: float
+        description: Gross Weight
+        example: 15.5
+      value:
+        type: number
+        format: float
+        description: Shipment value
+        example: 155.5
+      hsTariffNumber:
+        type: string
+        description: hsTariffNumber
+        example: '61091000'
+      manufacturingCountry:
+        $ref: '#/definitions/CountryCode'
+  CustomsLineItemOutput:
+    type: object
+    properties:
+      id:
+        type: integer
+        description: ID
+        example: 12
+      content:
+        type: string
+        description: Shipment content
+        example: T-Shirts
+      quantity:
+        type: integer
+        description: Quantity of items
+        example: 12
+      unitOfMeasurement:
+        type: string
+        description: Unit Of Measurement
+        enum:
+          - PCS
+          - M
+          - M2
+          - M3
+          - L
+          - KG
+      netWeight:
+        type: number
+        format: float
+        description: Gross Weight
+        example: 15.5
+      value:
+        type: number
+        format: float
+        description: Shipment value
+        example: 155.5
+      hsTariffNumber:
+        type: string
+        description: hsTariffNumber
+        example: '61091000'
+      manufacturingCountry:
+        $ref: '#/definitions/CountryCode'
+  Error:
+    type: object
+    required:
+      - code
+      - message
+    properties:
+      message:
+        type: string
+        example: Required value for "name" is missing (empty value is not allowed).
+      code:
+        type: integer
+        format: int32
+        example: 1009
+    description: An error code and an error message with further information are provided.
+  ErrorResponse:
+    type: object
+    required:
+      - error
+    properties:
+      title:
+        type: string
+        example: An error occurred
+        description: Title of the error message
+      detail:
+        type: string
+        description: Details of the error message
+      violations:
+        type: array
+        items:
+          $ref: '#/definitions/Error'
+    description: Every error response should contain an error object.
+  Exception:
+    type: object
+    properties:
+      title:
+        type: string
+        example: An error occurred
+      detail:
+        type: string
+        example: No result was found for query although at least one row was expected
+    description: Exception response.
+  Insurance:
+    type: object
+    properties:
+      percent:
+        type: integer
+        description: Percent of insurance
+        example: 1
+      min:
+        type: number
+        format: float
+        description: Min amount
+        example: 3.99
+      minGross:
+        type: number
+        format: float
+        description: Min amount gross
+        example: 3.99
+  InvoiceDocument:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Document name
+        example: R-200206200544.pdf
+      type:
+        type: string
+        description: Type of document
+        example: invoice
+      reference:
+        type: string
+        description: Reference
+        example: 200206200544
+      file:
+        type: string
+        description: Base64 file content
+  LabelDocument:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Document name
+        example: L-200206AJ75-1.pdf
+      type:
+        type: string
+        description: Type of document
+        example: label
+      reference:
+        type: string
+        description: Reference
+        example: 200206AJ75-1
+      file:
+        type: string
+        description: Base64 file content
+  OrdersOutput:
+    type: object
+    properties:
+      orderNumber:
+        type: string
+        description: Order number
+        example: 200206OM6Y
+      customer:
+        type: object
+        properties:
+          customerNumber:
+            type: integer
+            description: Customer number
+            example: 100001
+      paymentMethod:
+        type: string
+        description: Order payment method
+        example: bill
+      accountOwner:
+        type: string
+        description: Account Owner
+        example: Owner
+      iban:
+        type: string
+        description: International Bank Account Number (IBAN)
+        example: SE35 5000 0000 0549 1000 0003
+      bic:
+        type: string
+        description: Business Identifier Code (BIC)
+        example: BARCGB22XXX
+      lastschriftmandat:
+        type: string
+        description: Lastschrift mandatory
+        example: ''
+      paypalEmail:
+        type: string
+        description: PayPal email
+        example: user@mail.com
+      paypalTransactionId:
+        type: string
+        description: PayPal transaction id
+        example: VADE0B248932
+      paypalPuiReferenceNumber:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) reference number
+        example: VADE0B248932
+      paypalPuiBankName:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Bank name
+        example: Bank
+      paypalPuiAccountHolderName:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) holder name
+        example: Dou John
+      paypalPuiInternationalBankAccountNumber:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Banck number
+        example: VADE0B123545
+      paypalPuiBankIdentifierCode:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Banck number
+        example: VADE0B123545
+      paypalPuiValue:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) amount
+        example: 22.3
+      paypalPuiCurrency:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) currency
+        example: EUR
+      paypalPuiPaymentDueDate:
+        type: string
+        format: date-time
+        description: PayPal Pay upon Invoice (PUI) due date
+        example: '2020-06-30T12:52:03Z'
+      sofortTransactionId:
+        type: string
+        description: Sofort transaction id
+        example: UR55578852
+      paymentTransactionId:
+        type: string
+        description: Payment transaction id
+        example: UR55578852
+      paymentCreditcardNumber:
+        type: string
+        description: Payment credit card number
+        example: 5362 0000 0000 0003
+      paymentData:
+        type: string
+        description: Payment data
+        example: Payment data
+      taxNet:
+        type: number
+        format: float
+        description: Invoice tax netto
+        example: 183.66
+      taxFreeNet:
+        type: number
+        format: float
+        description: Invoice tax free netto
+        example: 0
+      tax:
+        type: number
+        format: float
+        description: Tax amount
+        example: 34.9
+      taxes:
+        type: object
+        properties:
+          DE:
+            type: object
+            description: Country code
+            properties:
+              tax_name:
+                type: string
+                example: MwSt.
+              tax_countryCode:
+                $ref: '#/definitions/CountryCode'
+              tax_rate:
+                type: number
+                format: float
+                example: 19
+              tax_id:
+                type: integer
+                example: 1
+              tax_amount:
+                type: number
+                format: float
+                example: 2.82
+      gross:
+        type: number
+        format: float
+        description: Invoice amount gross
+        example: 218.56
+      paymentReceipt:
+        type: string
+        description: Payment receipt
+        example: ''
+      paymentDate:
+        type: string
+        format: date-time
+        description: Payment date
+        example: '2020-06-30T12:52:03Z'
+      voucherCode:
+        type: string
+        description: Voucher code
+        example: ED455DF44541
+      voucherValue:
+        type: number
+        format: float
+        description: Voucher value
+        example: 0
+      voucherPercent:
+        type: number
+        format: float
+        description: Voucher value
+        example: 0
+      voucherType:
+        type: string
+        description: Voucher type
+        example: Discount
+      subtotal:
+        type: number
+        format: float
+        description: Sub total of order
+        example: 16.64
+      discountPercent:
+        type: number
+        format: float
+        description: Discount of percent
+        example: 0
+      currency:
+        type: string
+        description: Currency
+        example: EUR
+      currencyDetails:
+        type: array
+        items:
+          type: string
+      created:
+        type: string
+        format: date-time
+        description: Payment date
+        example: '2020-06-30T12:52:03Z'
+      surcharges:
+        type: number
+        format: float
+        description: Additional charges
+        example: 1.53
+      paymentSurcharge:
+        type: number
+        format: float
+        description: Additional payment charge
+        example: 2.02
+      shipments:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+              format: int32
+              description: Id of shipment entity
+              example: 1
+            orderShipmentNumber:
+              type: string
+              description: Shipment number
+              example: 200206OM6Y
+            shipmentContent:
+              type: string
+              description: Shipment content
+              example: Content description
+            shipmentValue:
+              type: integer
+              description: Shipment value
+              example: 112
+            trackingNumber:
+              type: string
+              description: Tracking number
+              example: 3384339954
+      unpaid:
+        type: boolean
+        description: Status of order
+      cancelOrderLink:
+        type: string
+        description: FYQ link with info how to cansel order
+        example: 2/94
+      documents:
+        $ref: '#/definitions/OrderDocuments'
+  OrdersPostInput:
+    type: object
+    required:
+      - paymentMethod
+      - shipmentIds
+    properties:
+      shipmentIds:
+        type: array
+        description: array of shipmens ids
+        items:
+          type: string
+      method:
+        type: string
+        example: lastschrift
+      voucherCode:
+        type: string
+        description: The voucher code
+        example: jum100
+      data:
+        type: object
+        properties:
+          accountOwner:
+            type: string
+        description: Payment method additianal data
+  OrdersPostOutput:
+    type: object
+    required:
+      - success
+    properties:
+      orderNumber:
+        type: string
+        description: Order number formated
+        example: 200525TLDC
+      success:
+        type: boolean
+        description: Payment status
+      token:
+        type: string
+        description: Token for using in requests
+      returnUrl:
+        type: string
+        description: Url for user redirect
+      hadOrderBefore:
+        type: boolean
+        description: It is true if this user has paid orders except current
+  OrderAggregatedData:
+    type: object
+    properties:
+      daysSinceLastOrder:
+        type: integer
+        description: The blog article id
+        example: 21
+      totalOrdersCount:
+        type: integer
+        description: The blog article url
+        example: 22
+      totalOrdersValue:
+        type: number
+        format: float
+        description: Total user orders value
+        example: 9155.28
+      averageOrdersValue:
+        type: number
+        format: float
+        description: Average user orders value
+        example: 155.28
+  OrderDocuments:
+    type: object
+    properties:
+      id:
+        type: string
+        description: Order number
+        example: 200206OM6Y
+      invoicesCount:
+        type: integer
+        description: Expected invoices count
+        example: 1
+      proformasCount:
+        type: integer
+        description: Expected proformas count
+        example: 1
+      confirmationsCount:
+        type: integer
+        description: Expected order confirmations count
+        example: 1
+      invoices:
+        type: array
+        items:
+          $ref: '#/definitions/InvoiceDocument'
+      confirmations:
+        type: array
+        items:
+          $ref: '#/definitions/ConfirmationDocument'
+      proformas:
+        type: array
+        items:
+          $ref: '#/definitions/ProformaDocument'
+      labels:
+        type: array
+        items:
+          $ref: '#/definitions/LabelDocument'
+      commercialInvoices:
+        type: array
+        items:
+          $ref: '#/definitions/ShipmentFileDocument'
+      exportDeclarations:
+        type: array
+        items:
+          $ref: '#/definitions/ShipmentFileDocument'
+  OrderOutput:
+    type: object
+    properties:
+      orderNumber:
+        type: string
+        description: Order number
+        example: 200206OM6Y
+      customer:
+        type: object
+        properties:
+          customerNumber:
+            type: integer
+            description: Customer number
+            example: 100001
+      paymentMethod:
+        type: string
+        description: Order payment method
+        example: bill
+      accountOwner:
+        type: string
+        description: Account Owner
+        example: Owner
+      iban:
+        type: string
+        description: International Bank Account Number (IBAN)
+        example: SE35 5000 0000 0549 1000 0003
+      bic:
+        type: string
+        description: Business Identifier Code (BIC)
+        example: BARCGB22XXX
+      lastschriftmandat:
+        type: string
+        description: Lastschrift mandatory
+        example: ''
+      paypalEmail:
+        type: string
+        description: PayPal email
+        example: user@mail.com
+      paypalTransactionId:
+        type: string
+        description: PayPal transaction id
+        example: VADE0B248932
+      paypalPuiReferenceNumber:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) reference number
+        example: VADE0B248932
+      paypalPuiBankName:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Bank name
+        example: Bank
+      paypalPuiAccountHolderName:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) holder name
+        example: Dou John
+      paypalPuiInternationalBankAccountNumber:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Banck number
+        example: VADE0B123545
+      paypalPuiBankIdentifierCode:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) Banck number
+        example: VADE0B123545
+      paypalPuiValue:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) amount
+        example: 22.3
+      paypalPuiCurrency:
+        type: string
+        description: PayPal Pay upon Invoice (PUI) currency
+        example: EUR
+      paypalPuiPaymentDueDate:
+        type: string
+        format: date-time
+        description: PayPal Pay upon Invoice (PUI) due date
+        example: '2020-06-30T12:52:03Z'
+      sofortTransactionId:
+        type: string
+        description: Sofort transaction id
+        example: UR55578852
+      paymentTransactionId:
+        type: string
+        description: Payment transaction id
+        example: UR55578852
+      paymentCreditcardNumber:
+        type: string
+        description: Payment credit card number
+        example: 5362 0000 0000 0003
+      paymentData:
+        type: string
+        description: Payment data
+        example: Payment data
+      taxNet:
+        type: number
+        format: float
+        description: Invoice tax netto
+        example: 183.66
+      taxFreeNet:
+        type: number
+        format: float
+        description: Invoice tax free netto
+        example: 0
+      tax:
+        type: number
+        format: float
+        description: Tax amount
+        example: 34.9
+      taxes:
+        type: object
+        properties:
+          DE:
+            type: object
+            description: Country code
+            properties:
+              tax_name:
+                type: string
+                example: MwSt.
+              tax_countryCode:
+                $ref: '#/definitions/CountryCode'
+              tax_rate:
+                type: number
+                format: float
+                example: 19
+              tax_id:
+                type: integer
+                example: 1
+              tax_amount:
+                type: number
+                format: float
+                example: 2.82
+      gross:
+        type: number
+        format: float
+        description: Invoice amount gross
+        example: 218.56
+      paymentReceipt:
+        type: string
+        description: Payment receipt
+        example: ''
+      paymentDate:
+        type: string
+        format: date-time
+        description: Payment date
+        example: '2020-06-30T12:52:03Z'
+      voucherCode:
+        type: string
+        description: Voucher code
+        example: ED455DF44541
+      voucherValue:
+        type: number
+        format: float
+        description: Voucher value
+        example: 0
+      voucherPercent:
+        type: number
+        format: float
+        description: Voucher value
+        example: 0
+      voucherType:
+        type: string
+        description: Voucher type
+        example: Discount
+      subtotal:
+        type: number
+        format: float
+        description: Sub total of order
+        example: 16.64
+      discountPercent:
+        type: number
+        format: float
+        description: Discount of percent
+        example: 0
+      currency:
+        type: string
+        description: Currency
+        example: EUR
+      currencyDetails:
+        type: array
+        items:
+          type: string
+      created:
+        type: string
+        format: date-time
+        description: Payment date
+        example: '2020-06-30T12:52:03Z'
+      surcharges:
+        type: number
+        format: float
+        description: Additional charges
+        example: 1.53
+      aggregatedData:
+        $ref: '#/definitions/OrderAggregatedData'
+      paymentSurcharge:
+        type: number
+        format: float
+        description: Additional payment charge
+        example: 2.02
+      shipments:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+              format: int32
+              description: Id of shipment entity
+              example: 1
+            orderShipmentNumber:
+              type: string
+              description: Shipment number
+              example: 200206OM6Y
+            shipmentContent:
+              type: string
+              description: Shipment content
+              example: Content description
+            shipmentValue:
+              type: integer
+              description: Shipment value
+              example: 112
+            trackingNumber:
+              type: string
+              description: Tracking number
+              example: 3384339954
+      unpaid:
+        type: boolean
+        description: Status of order
+      cancelOrderLink:
+        type: string
+        description: FYQ link with info how to cansel order
+        example: 2/94
+      documents:
+        $ref: '#/definitions/OrderDocuments'
+      dates:
+        type: array
+        items:
+          type: object
+          description: 'The key of item is name of the date. For example: "created" or "paymentDate"'
+          properties:
+            date:
+              type: string
+              description: Date in Y-m-d format
+              example: '2020-02-06'
+            time:
+              type: string
+              description: Time in H:i:s format
+              example: '14:21:28'
+  PackageType:
+    type: object
+    properties:
+      id:
+        type: integer
+        description: Package id
+        example: 1
+      name:
+        type: string
+        description: Package name
+        example: Paket
+      description:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Deep explanation of package name
+            example: Paket
+          description:
+            type: string
+            description: Description of package
+            example: <p>Ein normaler quaderförmiger Karton, der stapelbar ist.</p>
+      machineName:
+        $ref: '#/definitions/PackagingType'
+  PackagingType:
+    type: string
+    description: Specifies the type of packaging of the packages
+    enum:
+      - parcel
+      - document
+      - bulk
+      - pallet
+      - tires
+      - suitcase
+    default: parcel
+  PaymentMethodsOutput:
+    type: object
+    required:
+      - name
+      - additionalData
+    properties:
+      name:
+        type: string
+        description: Payment method name
+        example: bill
+      additionalData:
+        type: array
+        items:
+          type: string
+        description: Payment method additianal data
+  ProformaDocument:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Document name
+        example: P-200206AJ75-1.pdf
+      type:
+        type: string
+        description: Type of document
+        example: proforma
+      reference:
+        type: string
+        description: Reference
+        example: 200206AJ75-1
+      file:
+        type: string
+        description: Base64 file content
+  Shipment:
+    type: object
+    properties:
+      id:
+        type: string
+        description: The unique ID of the shipment
+        example: s_c6aa551badab4223a75da01316ce0752
+      customer_number:
+        type: integer
+        format: int32
+        description: Your customer number
+        example: 920119
+      customer_personal_name:
+        type: string
+        description: Your personal name, it's allowed only if you are a team member
+        example: John Doe
+      created:
+        type: string
+        format: date-time
+        description: Creation date of the shipment
+        example: '2018-07-14T17:08:29Z'
+      last_modified:
+        type: string
+        format: date-time
+        description: Date on which the shipment was last modified
+        example: '2018-07-14T17:10:37Z'
+      status:
+        type: string
+        description: The processing status of the shipment
+        enum:
+          - missing_data
+          - ready
+          - completed
+          - in_transit
+          - in_delivery
+          - delivered
+          - in_progress
+        example: completed
+      source:
+        type: string
+        description: The data source of the shipment
+        enum:
+          - Excel
+          - CSV
+          - API
+          - Calculator
+          - Tracking
+        example: API
+      from_address:
+        $ref: '#/definitions/ShipmentAddress'
+      to_address:
+        $ref: '#/definitions/ShipmentAddress'
+      details:
+        $ref: '#/definitions/ShipmentDetails'
+      customs_invoice:
+        $ref: '#/definitions/CustomsInvoiceOutput'
+      packages:
+        type: array
+        description: Packages of the shipment
+        items:
+          $ref: '#/definitions/ShipmentPackage'
+      connection:
+        $ref: '#/definitions/ShipmentConnection'
+      rate:
+        $ref: '#/definitions/ShipmentRate'
+      tracking:
+        $ref: '#/definitions/ShipmentTracking'
+      dates_in_the_past:
+        type: boolean
+        description: Is pickup or delivery dates in the past according country timezones.
+        example: true
+      settings:
+        type: object
+        description: Shipment settings
+        properties:
+          source_type:
+            type: string
+            description: Source of shipment
+            example: SCC
+          label_format:
+            type: string
+            description: Prefered label format
+            enum:
+              - A4
+              - A6
+          use_commercial_invoice:
+            type: boolean
+            description: An indicator that shows whether to use a commercial invoice or a proforma invoice
+      picked_up:
+        type: boolean
+        description: The parcel had not been collected successfully during the initial pickup time frame.
+        example: false
+      update_ordered_delivery_address_allowed:
+        type: boolean
+        description: Parameter to show can we update delivery address for an already ordered shipment or not
+        example: false  
+      pickup_status:
+        type: integer
+        description: 'Statuses for a new pickup: ''0'' - default status; ''1'' - ''schedule a new pickup'' email has been sent; ''2'' - second pickup scheduled; ''3'' - support email after failed second pickup has been sent;'
+        example: 0
+  ShipmentAddress:
+    type: object
+    properties:
+      company:
+        type: string
+        description: Company name
+        maxLength: 35
+        example: Test Corp.
+      name:
+        type: string
+        description: First and Last Name
+        maxLength: 35
+        example: John Doe
+      street:
+        type: string
+        description: First address line (usually street name and house number)
+        maxLength: 35
+        example: 100 West 33rd Street
+      street2:
+        type: string
+        description: Second address line for further information
+        maxLength: 35
+        example: Apt 123
+      zip:
+        type: string
+        description: Postal code of the address
+        maxLength: 10
+        example: '10001'
+      city:
+        type: string
+        description: Name of the city
+        maxLength: 30
+        example: New York
+      state:
+        $ref: '#/definitions/State'
+      country:
+        $ref: '#/definitions/Country'
+      phone:
+        type: string
+        description: Phone number
+        maxLength: 35
+        example: '1234567890'
+      settings:
+        type: array
+        description: Custom address data
+        items:
+          type: object
+        example: []
+  ShipmentCheapestRateInput:
+    type: object
+    required:
+      - deliveryDate
+      - pickupDate
+      - settings
+    properties:
+      filterData:
+        type: object
+        properties:
+          deliveryTimeUntil:
+            type: integer
+            description: Latest delivery time
+            example: 0
+          options:
+            type: array
+            items:
+              type: string
+            description: options
+            example: []
+          packageTypes:
+            type: integer
+            description: Package type id
+            example: 17
+          priceMax:
+            type: integer
+            description: Max price
+            example: 17
+          shipperGroups:
+            type: array
+            items:
+              type: string
+            description: Shipper groups
+            example: []
+          shippingType:
+            type: integer
+            description: The shipping type indicates whether the shipment must be delivered in a shop or picked up by a driver.
+            example: 2
+          tariffTypes:
+            type: array
+            items:
+              type: string
+            description: Tariff types
+            example: []
+          timeMax:
+            type: integer
+            description: Max time
+            example: 1440
+          timeMin:
+            type: integer
+            description: Min time
+            example: 0
+          transitTimeMax:
+            type: integer
+            description: Max time of transit
+            example: 125
+      deliveryDate:
+        type: string
+        format: date-time
+        description: Delivery date
+        example: '2020-07-14T17:10:37Z'
+      pickupDate:
+        type: string
+        format: date-time
+        description: The date for which the collection was arranged.
+        example: '2020-07-14T17:10:37Z'
+      pickupDateMode:
+        $ref: '#/definitions/ShipmentPickupDateMode'
+      settings:
+        type: object
+        properties:
+          mode:
+            type: string
+            description: Setting modes for shipment tariff
+            example: m
+            enum:
+              - m
+              - a
+              - a2
+              - all
+              - single
+          tariffId:
+            type: string
+            description: Tarriff id
+            example: s-4
+          getExternalTariffs:
+            type: boolean
+            description: allow to get external tariffs
+            example: true
+  ShipmentConnection:
+    type: object
+    properties:
+      connection_uuid:
+        type: string
+        description: The ID of the connection used to create the shipment.
+        example: c_891547f2fca547e798ba61dbf89acdde
+      connection_item_uuid:
+        type: string
+        description: Your individual item ID of the shipment. Mostly corresponds to the order number in your shop.
+        example: my-unique-item-id
+      connection_custom_data:
+        $ref: '#/definitions/ConnectionCustomData'
+  ShipmentDetails:
+    type: object
+    properties:
+      value_amount:
+        type: integer
+        format: int32
+        description: Goods value of the consignment; needed for the customs
+        minimum: 1
+        maximum: 9999999
+        example: 200
+      value_currency:
+        $ref: '#/definitions/CurrencyCode'
+      content_description:
+        type: string
+        description: Description of the contents of the package(s); needed for the customs
+        maxLength: 35
+        example: sample
+      reference_number:
+        type: string
+        description: A reference text that you can use to identify your shipment, e.g. an order number of your merchandise management system. Will be printed on the shipping label in most cases.
+        maxLength: 35
+        example: my-reference
+      email:
+        type: string
+        description: Is always the email address of your customer account
+        maxLength: 254
+        example: email@example.org
+      email_tracking:
+        type: string
+        description: If specified, after the order has been placed, an email will be sent to this email address with the tracking link
+        maxLength: 254
+        example: email@example.org
+      email_label_copy:
+        type: string
+        description: If specified, after the order has been placed, an additional email with the shipping label will be sent to this email address
+        maxLength: 254
+        example: email@example.org
+      insurance_amount:
+        type: integer
+        format: int32
+        description: Amount of additional insurance value
+        minimum: 0
+        maximum: 20000
+        example: 200
+      insurance_currency:
+        type: string
+        example: EUR
+      extra_insurance_price_netto:
+        type: string
+        description: Amount of extra insurance value netto
+        example: 8.2
+      extra_insurance_price_brutto:
+        type: string
+        description: Amount of extra insurance value brutto
+        example: 10
+      export_license:
+        type: boolean
+        description: Indicate if you need an export license and want to buy it along with the shipment
+      extra_insurance_value:
+        type: integer
+        description: Amount of extra insurance value
+        example: 300
+      extra_insurance_type:
+        type: string
+        description: 'Type of insurance. Possible values: standard | premium'
+        enum:
+          - standard
+          - premium
+        default: standard
+      export_license_price_brutto:
+        type: string
+        description: Amount of extra license price brutto
+        example: 11
+      shipment_order_number_short:
+        type: string
+        description: Shipment order number (only after the order has been placed)
+        example: A-180709V1ML-1
+      shipment_order_number:
+        type: string
+        description: Order number (only after the order has been placed)
+        example: B-180709V1ML
+      packaging_type:
+        $ref: '#/definitions/PackagingType'
+      hs_tariff_number:
+        type: string
+        description: Hs number for import/export goods defining the type of the good for customs.
+        example: '61091000'
+      extra_export_license_number:
+        type: string
+        description: Extra export license number
+        example: '4200042'
+      settings:
+        type: object
+        description: Custom settings
+        example: []
+  ShipmentFileDocument:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Document name
+        example: my-custom-name.pdf
+      type:
+        type: string
+        description: Type of document
+        example: commercial-invoice
+      reference:
+        type: string
+        description: Reference
+        example: s_642bf5ab244c4380a379f0c8877f69b3
+  ShipmentPackage:
+    type: object
+    required:
+      - height
+      - length
+      - weight
+      - width
+    properties:
+      weight:
+        type: number
+        format: float
+        description: Weight of the package in kg
+        minimum: 0.1
+        maximum: 9999999
+        example: 0.1
+      length:
+        type: integer
+        format: int32
+        description: Length of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 18
+      width:
+        type: integer
+        format: int32
+        description: Width of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 19
+      height:
+        type: integer
+        format: int32
+        description: Height of the package in cm
+        minimum: 1
+        maximum: 99999
+        example: 20
+      girth:
+        type: integer
+        format: int32
+        description: Girth of the package in cm
+        minimum: 1
+        example: 96
+      first_length:
+        type: integer
+        format: int32
+        description: Longest side of the package in cm
+        minimum: 1
+        example: 20
+      second_length:
+        type: integer
+        format: int32
+        description: Second longest side of the package in cm
+        minimum: 1
+        example: 19
+  ShipmentPickupDateMode:
+    type: string
+    description: Mode of pickup date. Default is 'flex'. Use 'exact' in combination with a pickupDate to filter only rates that can still be picked up on this day.
+    example: flex
+    enum:
+      - flex
+      - exact
+  ShipmentRate:
+    type: object
+    properties:
+      carrier:
+        type: string
+        description: Name of the carrier
+        example: UPS
+      service:
+        type: string
+        description: Name of the service
+        example: UPS Ground ®
+      shipping_type:
+        type: string
+        description: The shipping type indicates whether the shipment must be delivered in a shop or picked up by a driver.
+        enum:
+          - pickup
+          - shop
+        example: pickup
+      transit_time_range_days:
+        type: string
+        description: Specifies the minimum and maximum delivery time in working days that the shipment is expected to be on its way.
+        example: 1-6
+      max_included_liability_amount:
+        type: integer
+        format: int32
+        description: The maximum included liability amount of this rate
+        example: 510
+      max_included_liability_currency:
+        $ref: '#/definitions/Currency'
+      printer_required:
+        type: boolean
+        description: Indicates whether a printer is required to print the shipping label.
+        example: true
+      company_only:
+        type: boolean
+        description: A commercial pick-up address is required for this rate.
+        example: true
+      price_net:
+        type: number
+        format: float
+        description: Net price
+        example: 5.79
+      price_net_currency:
+        $ref: '#/definitions/Currency'
+      price_total:
+        type: number
+        format: float
+        description: Total
+        example: 6.89
+      price_total_currency:
+        $ref: '#/definitions/Currency'
+      tax_free:
+        type: boolean
+        description: Indicates whether the shipment is tax-free
+        example: false
+      tax_rate:
+        type: number
+        format: float
+        description: Tax rate in percent
+        example: 19
+      tax_country:
+        $ref: '#/definitions/Country'
+      tax_name:
+        type: string
+        description: Name of the tax
+        example: MwSt.
+      pickup_date:
+        type: string
+        format: date
+        description: The date for which the collection was arranged.
+        example: '2018-07-09'
+      pickup_min_time:
+        type: string
+        description: The earliest time at which the shipment is picked up.
+        example: '10:00:00'
+      pickup_max_time:
+        type: string
+        description: The latest time by which the shipment is picked up.
+        example: '18:00:00'
+      pickup_reference_number:
+        type: string
+        description: A reference number with which the collection can be checked.
+        example: 2919802F9CY
+      delivery_date_min:
+        type: string
+        format: date
+        description: Earliest delivery date
+        example: '2018-07-10'
+      delivery_date_max:
+        type: string
+        format: date
+        description: Latest delivery date
+        example: '2018-07-13'
+      delivery_time_until:
+        type: string
+        description: Latest delivery time
+        example: '18:00:00'
+      durationFormatted:
+        type: string
+        description: A formatted duration description with translation
+        example: 4 hours
+    description: The shipment rate object is only available if a tariff has been selected.
+  ShipmentRateInput:
+    type: object
+    required:
+      - shipmentId
+      - deliveryDate
+      - pickupDate
+      - settings
+    properties:
+      shipmentId:
+        type: string
+        description: The unique ID of the shipment
+        example: s_c6aa551badab4223a75da01316ce0752
+      filterData:
+        type: object
+        properties:
+          deliveryTimeUntil:
+            type: integer
+            description: Latest delivery time
+            example: 0
+          options:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter rates based on specific service options.
+              Available options are:
+              | ID | Description                           | 
+              | ---| --------------------------------------|
+              | 1  | No printer                            |
+              | 3  | Pickup still today                    |
+              | 4  | Flexible pickup time                  |
+              | 5  | Delivery to a private address possible|
+              | 6  | Extra insurance possible              |
+            example: []
+          packageTypes:
+            type: integer
+            description: |
+              Filter rates by the supported packaging type.
+              Available options are:
+              | ID | Description         | 
+              | ---| --------------------|
+              | 1  | Document            |
+              | 7  | Parcel              |
+              | 9  | Bulky goods         |
+              | 10 | Pallet              |
+              | 11 | Tire                |
+              | 14 | Suitcase            |
+              | 15 | Non-stackable pallet|
+            example: 7
+          priceMax:
+            type: integer
+            description: Filter rates that are <= the specified maximum price
+            example: 17
+          shipperGroups:
+            type: array
+            items:
+              type: string
+            description: Only return tariffs of a specific carrier. Any shipment rates call returns the full list of carrier ids that are currently available at JUMiNGO.
+            example: []
+          shippingType:
+            type: integer
+            description: The shipping type indicates whether the shipment must be dropped-off in a parcel shop or if it is picked up by a driver. Select 1 to receive only pickup rates and 2 to only receive drop-off rates.
+            example: 2
+            enum:
+              - 1
+              - 2
+          tariffTypes:
+            type: array
+            items:
+              type: string
+            description: |
+              Only return specific services such as Standard (1), Express (2), Same Day (4) or Economy (5) rates.
+            example: []
+          timeMax:
+            type: integer
+            description: Max time
+            example: 1440
+          timeMin:
+            type: integer
+            description: Min time
+            example: 0
+          transitTimeMax:
+            type: integer
+            description: Max time of transit
+            example: 125
+      deliveryDate:
+        type: string
+        format: date-time
+        description: The latest permitted delivery date.
+        example: '2023-12-14T00:00:00Z'
+      pickupDate:
+        type: string
+        format: date-time
+        description: The date on which the shipment is to be sent.
+        example: '2023-12-04T00:00:00Z'
+      packagingTypeId:
+        type: integer
+        description: |
+          Package type id
+          | ID | Description         | 
+          | ---| --------------------|
+          | 1  | Document            |
+          | 7  | Parcel              |
+          | 9  | Bulky goods         |
+          | 10 | Pallet              |
+          | 11 | Tire                |
+          | 14 | Suitcase            |
+          | 15 | Non-stackable pallet|
+        example: 7
+        enum:
+          - 1
+          - 7
+          - 9
+          - 10
+          - 11
+          - 14
+          - 15
+      pickupDateMode:
+        $ref: '#/definitions/ShipmentPickupDateMode'
+      settings:
+        type: object
+        required:
+          - mode  
+        properties:
+          mode:
+            type: string
+            description: |
+              Setting modes for shipment tariff. 
+              Use 'm' for a regular call to fetch rates. This will return the same results as the shipping cost calculation on the JUMiNGO homepage.
+              Use 'a' to get available Same Day rates.
+              Use 'single' to fetch data about a single tariff. If used, tariffID needs to be set in the request as well.
+            example: m
+            enum:
+              - m
+              - a
+              - single
+          tariffId:
+            type: string
+            description: Tarriff id
+            example: s-4
+          getExternalTariffs:
+            type: boolean
+            description: allow to get external tariffs
+            example: true
+  ShipmentRateOutput:
+    type: object
+    properties:
+      uuid:
+        type: string
+        description: identifier of shipment rate
+        example: 8a43a995-bade-4222-8dc3-5089774fc069
+      shipperGroups:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+              description: Shipper group id
+              example: 2
+            name:
+              type: string
+              description: Shipper group name
+              example: DHL Express
+            logo:
+              type: string
+              description: Shipper group logo
+              example: /img/versandrechner/versender/dhlexpress.png
+            url_converted:
+              type: string
+              description: Shipper group url
+              example: dhl-express
+      countries:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+              description: Country id
+              example: 54
+            isocode:
+              type: string
+              description: Country iso code
+              example: DE
+            post_code_free:
+              type: integer
+              description: Post code
+              example: 0
+            tax_free:
+              type: integer
+              description: tax free
+              example: 0
+      status:
+        type: string
+        description: Status of response
+        example: success
+      fromCountryCode:
+        type: string
+        description: From country code
+        example: DE
+      toCountryCode:
+        type: string
+        description: From country code
+        example: DE
+      pickupCountryHolidays:
+        type: object
+        properties:
+          '1608768000':
+            type: integer
+            description: List of counrty holidays
+            example: 1
+      insurance:
+        type: object
+        properties:
+          national:
+            $ref: '#/definitions/Insurance'
+          international:
+            $ref: '#/definitions/Insurance'
+      exportDeclaration:
+        type: object
+        properties:
+          export_declaration_price:
+            type: number
+            format: float
+            example: 1.99
+          export_declaration_price_old:
+            type: number
+            format: float
+            example: 2.99
+          export_declaration_price_diff:
+            type: number
+            format: float
+            example: 1
+      apiTariffMode:
+        type: string
+        description: Api tariff mode
+        example: a
+      isSearchRequest:
+        type: boolean
+        description: Is search request
+      packagingTypeId:
+        type: integer
+        description: Package type id
+        example: 17
+      details:
+        type: object
+        properties:
+          email:
+            type: string
+      packageTypes:
+        type: array
+        items:
+          $ref: '#/definitions/PackageType'
+      billing:
+        $ref: '#/definitions/ShipmentAddress'
+      from:
+        $ref: '#/definitions/ShipmentAddress'
+      to:
+        $ref: '#/definitions/ShipmentAddress'
+      packages:
+        type: array
+        items:
+          $ref: '#/definitions/ShipmentPackage'
+      tariffs:
+        type: array
+        items:
+          $ref: '#/definitions/Tariff'
+      summary:
+        $ref: '#/definitions/ShipmentRateSummary'
+      quickFilters:
+        type: array
+        items:
+          type: object
+          properties:
+            property:
+              type: string
+              description: Property for the filterData object
+            id:
+              type: integer
+              description: Id value of the property
+            name:
+              type: string
+              description: Name of the quick filter
+            icon:
+              type: string
+              description: Should be used insted of name if not empty
+            order:
+              type: integer
+              description: Quick filters sort order ASC
+            permanent:
+              type: boolean
+              description: Is filter permanent or not. Related to mobile view
+            extended:
+              type: boolean
+              description: Is filter extended or not. Related to extended or short scc view
+      seoData:
+        type: boolean
+      serviceOptions:
+        type: array
+        items:
+          type: string
+  ShipmentRateSummary:
+    type: object
+    required:
+      - taxFree
+      - tax
+      - packageAll
+      - package
+    properties:
+      taxFree:
+        type: boolean
+        description: If the tax applicable, this property will equal false.
+        example: false
+      tax:
+        type: object
+        description: The tax description. If taxFree equals true, this property will equal null.
+        properties:
+          rate:
+            type: number
+            format: float
+            description: The tax rate value
+            example: 19
+          name:
+            type: string
+            description: The tax name
+            example: MwSt.
+      packageAll:
+        type: boolean
+        description: If provided more than one packages and should show the word "all", this property will equal true.
+        example: false
+      package:
+        type: object
+        description: The packages description. If it did not provide any package, this property would equal null.
+        properties:
+          weight:
+            type: number
+            format: float
+            description: Weight of the package in kg
+            minimum: 0.1
+            maximum: 9999999
+            example: 0.1
+          length:
+            type: integer
+            format: int32
+            description: Length of the package in cm
+            minimum: 1
+            maximum: 99999
+            example: 18
+          width:
+            type: integer
+            format: int32
+            description: Width of the package in cm
+            minimum: 1
+            maximum: 99999
+            example: 19
+          height:
+            type: integer
+            format: int32
+            description: Height of the package in cm
+            minimum: 1
+            maximum: 99999
+            example: 20
+  ShipmentTracking:
+    type: object
+    properties:
+      data:
+        type: object
+        properties:
+          version:
+            type: string
+          tracking_number:
+            type: string
+          status_text:
+            type: string
+          from:
+            $ref: '#/definitions/TrackingAddress'
+          to:
+            $ref: '#/definitions/TrackingAddress'
+          carrier:
+            type: object
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              image:
+                type: string
+              phone:
+                type: string
+              id:
+                type: integer
+          steps:
+            type: array
+            description: Contains detailed tracking information
+            items:
+              $ref: '#/definitions/TrackingStep'
+          status:
+            type: string
+            description: Tracking status of the shipment
+            enum:
+              - new
+              - notfound
+              - transit
+              - expired
+              - exception
+              - pickup
+              - undelivered
+              - delivered
+            example: transit
+          stepDates:
+            type: array
+            items:
+              type: object
+          dates:
+            $ref: '#/definitions/TrackingDates'
+          infos:
+            type: array
+            items:
+              type: object
+          progress:
+            type: array
+            items:
+              type: object
+          carrierList:
+            type: object
+      active:
+        type: integer
+      status:
+        type: string
+      progress:
+        type: object
+        properties:
+          class:
+            type: string
+          points:
+            type: object
+            properties:
+              completed:
+                type: boolean
+              exception:
+                type: boolean
+              in_system:
+                type: boolean
+              in_transit:
+                type: boolean
+              in_delivery:
+                type: boolean
+              undelivered:
+                type: boolean
+          percent:
+            type: integer
+      carrierTrackingPage:
+        type: string
+      implementationType:
+        type: string
+  State:
+    type: string
+    description: Abbreviation of the state; the state is required only for US and Canada.
+    example: NY
+    enum:
+      - AL
+      - AK
+      - AZ
+      - AR
+      - CA
+      - CO
+      - CT
+      - DE
+      - DC
+      - FL
+      - GA
+      - HI
+      - ID
+      - IL
+      - IN
+      - IA
+      - KS
+      - KY
+      - LA
+      - ME
+      - MD
+      - MA
+      - MI
+      - MN
+      - MS
+      - MO
+      - MT
+      - NE
+      - NV
+      - NH
+      - NJ
+      - NM
+      - NY
+      - NC
+      - ND
+      - OH
+      - OK
+      - OR
+      - PA
+      - RI
+      - SC
+      - SD
+      - TN
+      - TX
+      - UT
+      - VT
+      - VA
+      - WA
+      - WV
+      - WI
+      - WY
+      - AB
+      - BC
+      - MB
+      - NB
+      - NL
+      - NT
+      - NS
+      - NU
+      - 'ON'
+      - PE
+      - QC
+      - SK
+      - YT
+  StateCode:
+    type: string
+    description: Abbreviation of the state; the state is required only for US and Canada.
+    example: NY
+    enum:
+      - AL
+      - AK
+      - AZ
+      - AR
+      - CA
+      - CO
+      - CT
+      - DE
+      - DC
+      - FL
+      - GA
+      - HI
+      - ID
+      - IL
+      - IN
+      - IA
+      - KS
+      - KY
+      - LA
+      - ME
+      - MD
+      - MA
+      - MI
+      - MN
+      - MS
+      - MO
+      - MT
+      - NE
+      - NV
+      - NH
+      - NJ
+      - NM
+      - NY
+      - NC
+      - ND
+      - OH
+      - OK
+      - OR
+      - PA
+      - RI
+      - SC
+      - SD
+      - TN
+      - TX
+      - UT
+      - VT
+      - VA
+      - WA
+      - WV
+      - WI
+      - WY
+      - AB
+      - BC
+      - MB
+      - NB
+      - NL
+      - NT
+      - NS
+      - NU
+      - 'ON'
+      - PE
+      - QC
+      - SK
+      - YT
+  Tariff:
+    type: object
+    properties:
+      status:
+        type: string
+        example: success
+      tariff:
+        type: object
+        properties:
+          price_netto:
+            type: number
+            format: float
+            example: 28.87
+          price_brutto:
+            type: number
+            format: float
+            example: 28.87
+          packages:
+            type: array
+            items:
+              type: object
+              properties:
+                packageId:
+                  type: integer
+                  example: 1
+                volumeWeight:
+                  type: number
+                  format: float
+                  example: 0.26
+          id:
+            type: integer
+            example: 1
+          shipper_id:
+            type: integer
+            example: 1
+          tariff_type_id:
+            type: integer
+            example: 1
+          dispatch_id:
+            type: integer
+            example: 1
+          package_type_ids:
+            type: string
+            example: 7,9,11,14
+          country_id:
+            type: integer
+            example: 1
+          transfer:
+            type: string
+            example: export
+          printer_required:
+            type: integer
+            example: 1
+          from_company_only:
+            type: integer
+            example: 1
+          to_company_only:
+            type: integer
+            example: 1
+          from_private_only:
+            type: integer
+            example: 1
+          to_private_only:
+            type: integer
+            example: 1
+          from_phone_number_required:
+            type: integer
+            example: 1
+          to_phone_number_required:
+            type: integer
+            example: 1
+          hs_tariff_number_required:
+            type: integer
+            example: 1
+          calculate_volume_weight:
+            type: integer
+            example: 1
+          volume_weight_factor:
+            type: integer
+            example: 5000
+          marketing_discount:
+            type: number
+            format: float
+            example: 2
+          marketing_discount_valid_until:
+            type: string
+            format: date
+            description: Last date for marketing discount
+            example: '2020-02-07'
+          delivery_on_saturday:
+            type: integer
+            example: 1
+          guaranteed_delivery_date:
+            type: integer
+            example: 1
+          loading_aid:
+            type: integer
+            example: 1
+          best_offer_order:
+            type: integer
+            example: 30
+          environmentally_friendly_order:
+            type: integer
+            example: 50
+          marketing_discount_type:
+            type: string
+            example: normal
+          marketing_discount_countdown_time_from:
+            type: string
+            description: Start marketing discount time
+            example: '07:00:00'
+          marketing_discount_countdown_time_until:
+            type: string
+            description: Latest marketing discount time
+            example: '15:00:00'
+          daily_auto_scheduled_pickup_required:
+            type: integer
+            example: 1
+          is_plus_product:
+            type: boolean
+            example: false
+          is_trackable_product:
+            type: boolean
+            example: false
+          is_insurable_product:
+            type: boolean
+            example: false
+          seller_customerNumber:
+            type: string
+          surcharge_per_kg:
+            type: integer
+            example: 1
+          surcharge_per_kg_min:
+            type: integer
+            example: 1
+          shipper_tariff_id:
+            type: integer
+            example: 2
+          name:
+            type: string
+            example: UPS EXPRESS SAVER ®
+          shipper_tariff_zone_id:
+            type: integer
+            example: 13
+          transit_time_min:
+            type: integer
+            example: 2
+          transit_time_max:
+            type: integer
+            example: 3
+          delivery_time_until:
+            type: string
+            description: Latest delivery time
+            example: '18:00:00'
+          store_delivery:
+            type: integer
+            example: 1
+          pickup_surcharge:
+            type: integer
+            example: 0
+          shipper_tariff_zone_country_id:
+            type: integer
+            example: 222
+          shippingType:
+            type: integer
+            example: 1
+          currency:
+            $ref: '#/definitions/CurrencyCode'
+          individual_customer_tariff:
+            type: boolean
+            example: false
+          external_tariff:
+            type: boolean
+            example: false
+          total_weight:
+            type: integer
+            example: 5
+          shipper_group_id:
+            type: integer
+            example: 1
+          shipper:
+            type: object
+            properties:
+              name:
+                type: string
+                example: UPS Express
+              tracking_link:
+                type: string
+                example: http://wwwapps.ups.com/WebTracking/processInputRequest?sort_by=status&tracknums_displayed=1&TypeOfInquiryNumber=T&loc=de_DE&InquiryNumber=
+              agb_link:
+                type: string
+                example: https://www.ups.com/media/de/terms_carriage_ger.pdf
+              transit_time_link:
+                type: string
+                example: https://wwwapps.ups.com/ctc/request?loc=de_DE
+              limits:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    operant:
+                      type: string
+                      example: girth
+                    operator:
+                      type: string
+                      example: <=
+                    value:
+                      type: integer
+                      example: 419
+              ShipperGroupName:
+                type: string
+                example: UPS
+          image:
+            type: string
+            example: /img/versandrechner/tarife/upsneu.png
+          shopName:
+            type: string
+            example: UPS Access Point
+          shopsName:
+            type: string
+            example: PaketShops
+          hasShopFinder:
+            type: boolean
+            example: true
+          dates:
+            type: object
+            properties:
+              pickup:
+                type: object
+                properties:
+                  pickupTimeMinPeriodMinutes:
+                    type: integer
+                    example: 120
+                  date:
+                    type: string
+                    format: date
+                    example: '2020-06-05'
+                  dateFormat:
+                    type: string
+                    format: date
+                    example: 05.06.2020
+                  day:
+                    type: integer
+                    example: 5
+                  dayFormat:
+                    type: string
+                    example: Freitag
+                  dayFormatShort:
+                    type: string
+                    example: Fr.
+                  month:
+                    type: string
+                    example: Jun
+                  monthFormat:
+                    type: string
+                    example: Juni
+                  dateFormatShort:
+                    type: string
+                    example: Di.,&nbsp;2.&nbsp;Jun.
+                  timeFrom:
+                    type: string
+                    format: time
+                    example: '03:00'
+                  timeFromMinutes:
+                    type: integer
+                    example: 180
+                  timeFromFormat:
+                    type: string
+                    format: time
+                    example: 13:45 Uhr
+                  timeUntil:
+                    type: string
+                    format: time
+                    example: '01:00'
+                  timeUntilMinutes:
+                    type: integer
+                    example: 60
+                  timeUntilFormat:
+                    type: string
+                    format: time
+                    example: 15:45 Uhr
+                  min_pickup_date:
+                    type: string
+                    format: date
+                    example: '2020-06-02'
+              transit_time_min:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                    example: '2020-06-05'
+                  dateFormat:
+                    type: string
+                    format: date
+                    example: 05.06.2020
+                  day:
+                    type: integer
+                    example: 5
+                  dayFormat:
+                    type: string
+                    example: Freitag
+                  dayFormatShort:
+                    type: string
+                    example: Fr.
+                  month:
+                    type: string
+                    example: Jun
+              transit_time_max:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                    example: '2020-06-05'
+                  dateFormat:
+                    type: string
+                    format: date
+                    example: 05.06.2020
+                  day:
+                    type: integer
+                    example: 5
+                  dayFormat:
+                    type: string
+                    example: Freitag
+                  dayFormatShort:
+                    type: string
+                    example: Fr.
+                  month:
+                    type: string
+                    example: Jun
+                  monthFormat:
+                    type: string
+                    example: Juni
+              delivery:
+                type: object
+                properties:
+                  timeUntilFormat:
+                    type: string
+                    example: 16 Uhr
+                  day:
+                    type: string
+                    example: 4 - 5
+                  dayFormat:
+                    type: string
+                    example: Do. / Fr.
+                  monthFormat:
+                    type: string
+                    example: Juni
+                  dateFormatShort:
+                    type: string
+                    example: Do.,&nbsp;4.&nbsp;Jun.&nbsp;-&nbsp;Fr.,&nbsp;5.&nbsp;Jun.
+              transit_time_range:
+                type: object
+                properties:
+                  days:
+                    type: string
+                    description: Days range for delivery or hours
+                    example: 2-3
+                  daysString:
+                    type: string
+                    description: A full description of days units with translation
+                    example: working days
+                  daysStringShort:
+                    type: string
+                    description: A short description of days units with translation
+                    example: d
+          pickupTimeMinPeriodMinutes:
+            type: integer
+            example: 120
+          pickupSliderUsed:
+            type: boolean
+            example: false
+          pickupSliderUsedMessageShown:
+            type: boolean
+            example: false
+          sliderDraggableRange:
+            type: boolean
+            example: false
+          sliderDraggableRangeInt:
+            type: integer
+            example: 1
+          same_day_pickup:
+            type: boolean
+            example: true
+          has_pickup_surcharge:
+            type: boolean
+            example: false
+          deliveryMaxDaysFromNowOrder:
+            type: number
+            format: float
+            example: 2.01
+          deliveryTimeUntilInMinutes:
+            type: integer
+            example: 840
+          printerIsRequired:
+            type: integer
+            example: 1
+          tax_free:
+            type: boolean
+            example: false
+          tax_free_reason:
+            type: string
+            example: third_country_transfer
+          tax_rate:
+            type: number
+            format: float
+            example: 19
+          tax_name:
+            type: string
+            example: MwSt.
+          tax_countryCode:
+            $ref: '#/definitions/CountryCode'
+          hasAreaSurcharge:
+            type: boolean
+            example: false
+          extra_export_license_price_brutto:
+            type: integer
+            example: 0
+          extra_insurance_value:
+            type: integer
+            example: 1000
+          extra_insurance_price_netto:
+            type: integer
+            example: 20
+          extra_insurance_price_brutto:
+            type: integer
+            example: 20
+          insurance_value:
+            type: integer
+            example: 510
+          price_netto_uvp:
+            type: number
+            format: float
+            example: 8.87
+          price_brutto_uvp:
+            type: number
+            format: float
+            example: 28.87
+          marketing_discount_title:
+            type: string
+            example: title
+          marketing_discount_description:
+            type: string
+            example: description
+          uvp_discount_value:
+            type: integer
+            example: 0
+          uvp_discount_percent:
+            type: integer
+            example: 0
+          uvp_discount_type:
+            type: string
+            example: customer
+          requestType:
+            type: string
+            example: m
+          best_offer_best_price_order:
+            type: integer
+            example: 3
+          pickupTimeFromMinutesSelected:
+            type: integer
+            example: 705
+          pickupTimeUntilMinutesSelected:
+            type: integer
+            example: 825
+      pickupCountryHolidays:
+        type: object
+        properties:
+          '2018-03-30':
+            type: integer
+            example: 1
+            description: if data is a holiday
+  TrackingAddress:
+    type: object
+    properties:
+      country:
+        $ref: '#/definitions/Country'
+  TrackingDates:
+    type: object
+    properties:
+      created:
+        type: string
+        format: date-time
+        description: Creation date of the tracker
+        example: '2017-12-21T17:41:24Z'
+      modified:
+        type: string
+        format: date-time
+        description: Date on which the tracker was last modified
+        example: '2017-12-22T17:41:24Z'
+      last_updated:
+        type: string
+        format: date-time
+        description: Date on which the tracker information was last updated
+        example: '2017-12-21T19:41:24Z'
+  TrackingCarrier:
+    type: string
+    description: Tracking Carrier Code
+    enum:
+      - aramex
+      - belgium-post
+      - cargointl-de
+      - chronopost
+      - colissimo
+      - derkurier
+      - dhl
+      - dhl-active
+      - dhl-germany
+      - dpd
+      - dpd-uk
+      - exapaq
+      - fedex
+      - gls
+      - hermes-de
+      - jumingo
+      - jumingo-cargo
+      - parcel-force
+      - skynetworldwide
+      - tnt
+      - ups
+  TrackingStep:
+    type: object
+    properties:
+      date:
+        type: string
+        description: Date of tracking information
+        example: '2017-12-16'
+      time:
+        type: string
+        description: Time of tracking information
+        example: '13:56'
+      type:
+        type: string
+        description: The type of tracking information. The text comes directly from the respective carrier. This is usually a free text, which is very different depending on the carrier. As a rule, one cannot rely on the expressiveness of the texts; in addition, the texts could be changed by the carrier at any time. Please always read the actual tracking status from the ShipmentTracking's status field.
+        example: The shipment has been dropped off and is now at a ups access point.
+      location:
+        type: string
+        description: The location of the scan. The text comes directly from the respective carrier. The format and information density varies considerably depending on the carrier and region. Mostly the country code is included, sometimes also the city.
+        example: STANFORD LE HOPE, GB

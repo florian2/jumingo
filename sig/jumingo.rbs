@@ -1,0 +1,16 @@
+module Jumingo
+  VERSION: String
+
+  class Configuration
+    attr_accessor base_url: String
+    attr_accessor api_key: String?
+    attr_accessor timeout: Integer
+    attr_accessor open_timeout: Integer
+    attr_accessor retries: Integer
+    attr_accessor logger: untyped
+  end
+
+  class Client
+    def initialize: (Configuration) -> void
+  end
+end
